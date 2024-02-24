@@ -1,0 +1,109 @@
+import dearpygui.dearpygui as dpg
+from serial_connection import SerialConnection
+from protocol import Protocol
+
+
+class MouseClient:
+
+    def __init__(self):
+
+        self.connection = SerialConnection()
+        self.available_ports = SerialConnection.get_available_ports()
+        self.connection.set_port(self.available_ports[1].device)
+        self.connection.set_baud_rate(57600)
+
+        dpg.create_context()
+        dpg.create_viewport(title='Terminal', width=800, height=600)
+        dpg.setup_dearpygui()
+
+        # import dearpygui.demo as demo
+        # demo.show_demo()
+
+        with dpg.value_registry():
+            dpg.add_bool_value(tag="connected", default_value=False)
+
+        with dpg.window(label='emulator', no_scrollbar=True) as emulator:
+
+            dpg.set_primary_window(emulator, True)
+            self.show_connection_menu()
+
+            with dpg.group(horizontal=True):
+                self.show_terminal()
+                self.show_visualizer()
+
+    def show_connection_menu(self):
+        with dpg.group(horizontal=False):
+            dpg.add_combo(
+                [port.device for port in self.available_ports],
+                label="port",
+                default_value=self.available_ports[1].device,
+                callback=lambda sender: self.connection.set_port(dpg.get_value(sender))
+            )
+            dpg.add_input_int(
+                label="Baudrate",
+                default_value=self.connection.get_baud_rate(),
+                callback=lambda sender: self.connection.set_baud_rate(dpg.get_value(sender))
+            )
+
+            dpg.add_button(label="Disconnect", callback=self.connection.close_connection)
+            dpg.add_button(label="Connect", callback=self.connection.open_connection)
+
+        with dpg.group(horizontal=True):
+            dpg.add_text("Connection Status:")
+            dpg.add_text("Disconnected", tag="connection_status")
+
+    def show_visualizer(self):
+        with dpg.child_window(label="Visualizer"):
+            dpg.add_text("Visualizer")
+
+    def show_terminal(self):
+
+        with dpg.child_window(label="Terminal", width=800):
+
+            with dpg.child_window(label="Terminal", height=800, tag="terminal_output_window"):
+                # display all items in the text buffer
+                dpg.add_text("Welcome to the terminal!", tag="terminal_output")
+
+            with dpg.child_window(label="Input", autosize_x=True):
+                with dpg.group(horizontal=True):
+                    dpg.add_input_text(
+                        hint="Enter command",
+                        tag="console_input_text",
+                        on_enter=True,
+                        callback=lambda sender: self.on_send_command(dpg.get_value(sender))
+                    )
+                    dpg.add_button(label="Send", callback=lambda: self.on_send_command(dpg.get_value(self.console_input_text)))
+
+    def on_send_command(self, command):
+        with dpg.group(parent="terminal_output_window", horizontal=True):
+            dpg.add_text(">>")
+            dpg.add_text(command)
+        try:
+            if command != "help":
+                command_bytes: list[bytes] = Protocol.interpret_command(command)
+                self.connection.send_data(command_bytes)
+                hex_str = " ".join([f'0x{byte.hex()}' for byte in command_bytes])
+                dpg.add_text(f">> {hex_str}", color=(99, 99, 99, 255), parent="terminal_output_window")
+            else:
+                with dpg.group(parent="terminal_output_window", horizontal=True):
+                    dpg.add_text("Commands:")
+                    for command in Protocol.COMMANDS:
+                        dpg.add_text(command)
+        except KeyError:
+            print("Failed to interpret command")
+            dpg.add_text("Failed to interpret command", parent="terminal_output_window", color=(255, 0, 0, 255))
+        except ValueError as e:
+            dpg.add_text(f"Failed to send command: {e}", parent="terminal_output_window", color=(255, 0, 0, 255))
+            print(f"Failed to send command: {e}")
+
+    def run(self):
+        dpg.show_viewport()
+        dpg.maximize_viewport()
+        dpg.set_viewport_vsync(False)
+        dpg.start_dearpygui()
+        dpg.destroy_context()
+
+
+if __name__ == '__main__':
+    mc = MouseClient()
+    mc.run()
