@@ -4,8 +4,15 @@ from protocol import Protocol
 
 
 class MouseClient:
+    """
+    This class is responsible for creating the GUI and handling the user input.
+    It uses the SerialConnection class to send and receive data from the serial port.
+    """
 
     def __init__(self):
+        """
+        Initializes the MouseClient class and creates the GUI.
+        """
 
         self.connection = SerialConnection()
         self.available_ports = SerialConnection.get_available_ports()
@@ -32,6 +39,10 @@ class MouseClient:
                 self.show_visualizer()
 
     def show_connection_menu(self):
+        """
+        Creates the connection menu in the GUI.
+        """
+
         with dpg.group(horizontal=False):
             dpg.add_combo(
                 [port.device for port in self.available_ports],
@@ -53,11 +64,16 @@ class MouseClient:
             dpg.add_text("Disconnected", tag="connection_status")
 
     def show_visualizer(self):
+        """
+        Creates the visualizer in the GUI.
+        """
         with dpg.child_window(label="Visualizer"):
             dpg.add_text("Visualizer")
 
     def show_terminal(self):
-
+        """
+        Creates the terminal in the GUI.
+        """
         with dpg.child_window(label="Terminal", width=800):
 
             with dpg.child_window(label="Terminal", height=800, tag="terminal_output_window"):
@@ -75,6 +91,9 @@ class MouseClient:
                     dpg.add_button(label="Send", callback=lambda: self.on_send_command(dpg.get_value(self.console_input_text)))
 
     def on_send_command(self, command):
+        """
+        Sends the command to the serial port and displays it in the terminal.
+        """
         with dpg.group(parent="terminal_output_window", horizontal=True):
             dpg.add_text(">>")
             dpg.add_text(command)
@@ -97,6 +116,9 @@ class MouseClient:
             print(f"Failed to send command: {e}")
 
     def run(self):
+        """
+        Runs the GUI.
+        """
         dpg.show_viewport()
         dpg.maximize_viewport()
         dpg.set_viewport_vsync(False)

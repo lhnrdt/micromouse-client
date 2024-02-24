@@ -1,4 +1,8 @@
 class Protocol:
+
+    """
+    This class is responsible for interpreting commands and payloads into bytes objects.
+    """
     COMMANDS = {
         "stream": b'\x01',
         "memory": b'\x02',
@@ -34,6 +38,11 @@ class Protocol:
 
     @staticmethod
     def interpret_command(command_str: str) -> list[bytes]:
+        """
+        Interprets a command string into a list of bytes objects.
+        :param command_str: The command string to interpret.
+        :return: A list of bytes objects.
+        """
         out: list[bytes] = []
         tokens = command_str.split(" ")
 
@@ -48,12 +57,15 @@ class Protocol:
 
         out.append(Protocol.COMMANDS[tokens[0]])
         out.append(Protocol.PAYLOADS[tokens[1]])
-        out.append(Protocol.string_to_8bit_byte(tokens[2]))
-        out.append(Protocol.string_to_8bit_byte(tokens[3]))
+        out.append(Protocol.string_to_byte(tokens[2]))
+        out.append(Protocol.string_to_byte(tokens[3]))
         return out
 
     @staticmethod
-    def string_to_8bit_byte(string_value):
+    def string_to_byte(string_value):
+        """
+        Converts a number in a string to an 8-bit byte.
+        """
         # Convert string to integer
         int_value = int(string_value)
 

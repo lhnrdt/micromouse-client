@@ -6,13 +6,17 @@ from typing import Optional
 
 
 class SerialConnection:
+    """
+    A class to represent a serial connection to the mouse.
+    """
+
     def __init__(self) -> None:
+        """
+        Initializes the SerialConnection class.
+        """
         self.ser: Optional[serial.Serial] = None
         self.port: Optional[str] = None
         self.baud_rate: Optional[int] = None
-
-    def get_port(self) -> Optional[str]:
-        return self.port
 
     def set_port(self, port: str) -> None:
         self.port = port
@@ -24,6 +28,9 @@ class SerialConnection:
         self.baud_rate = baud_rate
 
     def open_connection(self) -> None:
+        """
+        Opens the serial connection and starts a thread to receive data.
+        """
         if not self.port or not self.baud_rate:
             print("Port and baud rate must be set before opening the connection.")
 
@@ -38,10 +45,19 @@ class SerialConnection:
             dpg.set_value("connection_status", f"Failed to connect: {e}")
 
     def send_data(self, data: list[bytes]) -> None:
+        """
+        Sends data to the serial port.
+        :param data: The data to send.
+        """
+
         if self.ser:
             self.ser.write(b''.join(data))
 
     def receive_data(self):
+        """
+        Receives data from the serial port and displays it in the terminal.
+        """
+
         while True:
             if self.ser.in_waiting:
                 incoming_data = self.ser.read(self.ser.in_waiting)
@@ -55,6 +71,10 @@ class SerialConnection:
                 dpg.set_y_scroll("terminal_output_window", dpg.get_y_scroll_max("terminal_output_window") + 1000)
 
     def close_connection(self) -> None:
+        """
+        Closes the serial connection.
+        """
+
         if self.ser:
             self.ser.close()
             self.ser = None
@@ -62,8 +82,14 @@ class SerialConnection:
             dpg.set_value("connected", False)
 
     def __del__(self) -> None:
+        """
+        Destructor for the SerialConnection class to ensure the connection is closed.
+        """
         self.close_connection()
 
     @staticmethod
     def get_available_ports():
+        """
+        Returns a list of available serial ports.
+        """
         return comports()
