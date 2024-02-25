@@ -38,11 +38,10 @@ class SerialConnection:
             self.ser = serial.Serial(self.port, self.baud_rate)
             if self.ser:
                 threading.Thread(target=self.receive_data, daemon=True).start()
-                dpg.set_value("connection_status", f"Connected to {self.port} at {self.baud_rate} baud.")
-                dpg.set_value("connected", True)
+                SerialConnection.update_connection_status(True, f"Connected to {self.port} at {self.baud_rate} baud.", (0, 255, 0, 255))
         except serial.SerialException as e:
             print(f"Failed to open serial port: {e}")
-            dpg.set_value("connection_status", f"Failed to connect: {e}")
+            SerialConnection.update_connection_status(False, f"Failed to open serial port: {e}", (255, 0, 0, 255))
 
     def send_data(self, data: list[bytes]) -> None:
         """
@@ -78,14 +77,19 @@ class SerialConnection:
         if self.ser:
             self.ser.close()
             self.ser = None
-            dpg.set_value("connection_status", "Disconnected")
-            dpg.set_value("connected", False)
+            SerialConnection.update_connection_status(False, "Disconnected", (255, 0, 0, 255))
 
     def __del__(self) -> None:
         """
         Destructor for the SerialConnection class to ensure the connection is closed.
         """
         self.close_connection()
+
+    @staticmethod
+    def update_connection_status(connected: bool, status: str, color):
+        dpg.set_value("connection_status", status)
+        dpg.configure_item("connection_status", color=color)
+        dpg.set_value("connected", connected)
 
     @staticmethod
     def get_available_ports():

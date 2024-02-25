@@ -16,7 +16,7 @@ class MouseClient:
 
         self.connection = SerialConnection()
         self.available_ports = SerialConnection.get_available_ports()
-        self.connection.set_port(self.available_ports[1].device)
+        self.connection.set_port(self.available_ports[0].device)
         self.connection.set_baud_rate(57600)
 
         dpg.create_context()
@@ -29,66 +29,64 @@ class MouseClient:
         with dpg.value_registry():
             dpg.add_bool_value(tag="connected", default_value=False)
 
-        with dpg.window(label='emulator', no_scrollbar=True) as emulator:
+        self.show_connection_menu()
 
-            dpg.set_primary_window(emulator, True)
-            self.show_connection_menu()
-
-            with dpg.group(horizontal=True):
-                self.show_terminal()
-                self.show_visualizer()
+        self.show_terminal()
+        # self.show_visualizer()
 
     def show_connection_menu(self):
         """
         Creates the connection menu in the GUI.
         """
 
-        with dpg.group(horizontal=False):
-            dpg.add_combo(
-                [port.device for port in self.available_ports],
-                label="port",
-                default_value=self.available_ports[1].device,
-                callback=lambda sender: self.connection.set_port(dpg.get_value(sender))
-            )
-            dpg.add_input_int(
-                label="Baudrate",
-                default_value=self.connection.get_baud_rate(),
-                callback=lambda sender: self.connection.set_baud_rate(dpg.get_value(sender))
-            )
+        with dpg.window(label="Connection", width=400, pos=(0, 0)):
+            with dpg.group(horizontal=False):
+                dpg.add_combo(
+                    [port.device for port in self.available_ports],
+                    label="port",
+                    default_value=self.available_ports[0].device,
+                    callback=lambda sender: self.connection.set_port(dpg.get_value(sender))
+                )
+                dpg.add_input_int(
+                    label="Baudrate",
+                    default_value=self.connection.get_baud_rate(),
+                    callback=lambda sender: self.connection.set_baud_rate(dpg.get_value(sender))
+                )
 
-            dpg.add_button(label="Disconnect", callback=self.connection.close_connection)
-            dpg.add_button(label="Connect", callback=self.connection.open_connection)
+                dpg.add_button(label="Disconnect", callback=self.connection.close_connection)
+                dpg.add_button(label="Connect", callback=self.connection.open_connection)
 
-        with dpg.group(horizontal=True):
-            dpg.add_text("Connection Status:")
-            dpg.add_text("Disconnected", tag="connection_status")
+            with dpg.group(horizontal=True):
+                dpg.add_text("Connection Status:")
+                dpg.add_text("Disconnected", tag="connection_status", color=(255, 0, 0, 255))
 
     def show_visualizer(self):
         """
         Creates the visualizer in the GUI.
         """
-        with dpg.child_window(label="Visualizer"):
+        with dpg.window(label="Visualizer"):
             dpg.add_text("Visualizer")
 
     def show_terminal(self):
         """
         Creates the terminal in the GUI.
         """
-        with dpg.child_window(label="Terminal", width=800):
+        # Create the main window with enough height to fit both child windows
+        with dpg.window(label="Terminal", pos=(0, 300), width=1000, height=600):
 
-            with dpg.child_window(label="Terminal", height=800, tag="terminal_output_window"):
-                # display all items in the text buffer
+            with dpg.group(horizontal=True):
+                dpg.add_input_text(
+                    hint="Enter command",
+                    tag="console_input_text",
+                    on_enter=True,
+                    callback=lambda sender: self.on_send_command(dpg.get_value(sender))
+                )
+                dpg.add_button(label="Send", callback=lambda: self.on_send_command(dpg.get_value("console_input_text")))
+
+            dpg.add_separator()
+
+            with dpg.child_window(tag="terminal_output_window"):
                 dpg.add_text("Welcome to the terminal!", tag="terminal_output")
-
-            with dpg.child_window(label="Input", autosize_x=True):
-                with dpg.group(horizontal=True):
-                    dpg.add_input_text(
-                        hint="Enter command",
-                        tag="console_input_text",
-                        on_enter=True,
-                        callback=lambda sender: self.on_send_command(dpg.get_value(sender))
-                    )
-                    dpg.add_button(label="Send", callback=lambda: self.on_send_command(dpg.get_value(self.console_input_text)))
 
     def on_send_command(self, command):
         """
@@ -114,6 +112,7 @@ class MouseClient:
         except ValueError as e:
             dpg.add_text(f"Failed to send command: {e}", parent="terminal_output_window", color=(255, 0, 0, 255))
             print(f"Failed to send command: {e}")
+        dpg.set_y_scroll("terminal_output_window", dpg.get_y_scroll_max("terminal_output_window") + 1000)
 
     def run(self):
         """
