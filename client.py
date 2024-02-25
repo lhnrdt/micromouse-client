@@ -16,6 +16,7 @@ class MouseClient:
 
         self.connection = SerialConnection()
         self.available_ports = SerialConnection.get_available_ports()
+
         self.connection.set_port(self.available_ports[0].device)
         self.connection.set_baud_rate(57600)
 
@@ -40,21 +41,52 @@ class MouseClient:
         """
 
         with dpg.window(label="Connection", width=400, pos=(0, 0)):
+
+            dpg.add_text("To edit settings you must be disconnected.")
+
             with dpg.group(horizontal=False):
                 dpg.add_combo(
                     [port.device for port in self.available_ports],
                     label="port",
                     default_value=self.available_ports[0].device,
-                    callback=lambda sender: self.connection.set_port(dpg.get_value(sender))
+                    callback=lambda sender: self.connection.set_port(dpg.get_value(sender)),
+                    tag="port_combo"
                 )
                 dpg.add_input_int(
                     label="Baudrate",
+                    step=100,
                     default_value=self.connection.get_baud_rate(),
-                    callback=lambda sender: self.connection.set_baud_rate(dpg.get_value(sender))
+                    callback=lambda sender: self.connection.set_baud_rate(dpg.get_value(sender)),
+                    tag="baudrate_input",
                 )
 
-                dpg.add_button(label="Disconnect", callback=self.connection.close_connection)
-                dpg.add_button(label="Connect", callback=self.connection.open_connection)
+                dpg.add_combo(
+                    label="Data Bits",
+                    items=["5", "6", "7", "8"],
+                    default_value="8",
+                    callback=lambda sender: self.connection.set_bytesize(int(dpg.get_value(sender))),
+                    tag="databits_combo",
+
+                )
+
+                dpg.add_combo(
+                    label="Stop Bits",
+                    items=["1", "1.5", "2"],
+                    default_value="1",
+                    callback=lambda sender: self.connection.set_stopbits(float(dpg.get_value(sender))),
+                    tag="stopbits_combo",
+                )
+
+                dpg.add_combo(
+                    label="Parity",
+                    items=["None", "Even", "Odd", "Mark", "Space"],
+                    default_value="None",
+                    callback=lambda sender: self.connection.set_parity(dpg.get_value(sender)),
+                    tag="parity_combo",
+                )
+
+                dpg.add_button(label="Disconnect", callback=self.connection.close_connection, tag="disconnect_button")
+                dpg.add_button(label="Connect", callback=self.connection.open_connection, tag="connect_button")
 
             with dpg.group(horizontal=True):
                 dpg.add_text("Connection Status:")
@@ -75,13 +107,29 @@ class MouseClient:
         with dpg.window(label="Terminal", pos=(0, 300), width=1000, height=600):
 
             with dpg.group(horizontal=True):
+                dpg.add_text("Connection Status:")
+                dpg.add_text("Disconnected", tag="connection_status_terminal", color=(255, 0, 0, 255))
+
+            with dpg.group(horizontal=True):
                 dpg.add_input_text(
                     hint="Enter command",
                     tag="console_input_text",
                     on_enter=True,
                     callback=lambda sender: self.on_send_command(dpg.get_value(sender))
                 )
-                dpg.add_button(label="Send", callback=lambda: self.on_send_command(dpg.get_value("console_input_text")))
+                dpg.add_button(label="Send", callback=lambda: self.on_send_command(dpg.get_value("console_input_text")), tag="send_button")
+
+            with dpg.group(horizontal=True):
+                dpg.add_input_text(
+                    hint="Enter HEX command",
+                    tag="console_input_hex_text",
+                    on_enter=True,
+                    callback=lambda sender: self.on_send_hex_command(dpg.get_value(sender))
+                )
+                dpg.add_button(label="Send", callback=lambda: self.on_send_hex_command(dpg.get_value("console_input_hex_text")), tag="send_button_hex")
+
+            with dpg.group(horizontal=True):
+                dpg.add_button(label="clear", callback=lambda: dpg.delete_item("terminal_output_window", children_only=True))
 
             dpg.add_separator()
 
@@ -108,10 +156,25 @@ class MouseClient:
                         dpg.add_text(command)
         except KeyError:
             print("Failed to interpret command")
-            dpg.add_text("Failed to interpret command", parent="terminal_output_window", color=(255, 0, 0, 255))
+            dpg.add_text(f"Failed to interpret command: {command}", parent="terminal_output_window", color=(255, 0, 0, 255))
         except ValueError as e:
             dpg.add_text(f"Failed to send command: {e}", parent="terminal_output_window", color=(255, 0, 0, 255))
             print(f"Failed to send command: {e}")
+        dpg.set_y_scroll("terminal_output_window", dpg.get_y_scroll_max("terminal_output_window") + 1000)
+
+    def on_send_hex_command(self, command):
+        """
+        Sends the command to the serial port and displays it in the terminal.
+        """
+        try:
+            command_bytes = Protocol.interpret_hex_command(command)
+            self.connection.send_data(command_bytes)
+            hex_str = " ".join([f'0x{byte.hex()}' for byte in command_bytes])
+            dpg.add_text(f">> {hex_str}", color=(99, 99, 99, 255), parent="terminal_output_window")
+        except ValueError as e:
+            dpg.add_text(f"Failed to send command: {e}", parent="terminal_output_window", color=(255, 0, 0, 255))
+            print(f"Failed to send command: {e}")
+
         dpg.set_y_scroll("terminal_output_window", dpg.get_y_scroll_max("terminal_output_window") + 1000)
 
     def run(self):

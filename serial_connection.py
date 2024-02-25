@@ -14,9 +14,16 @@ class SerialConnection:
         """
         Initializes the SerialConnection class.
         """
+        self.is_open: bool = False
+
         self.ser: Optional[serial.Serial] = None
         self.port: Optional[str] = None
         self.baud_rate: Optional[int] = None
+        self.bytesize: int = serial.EIGHTBITS,
+        self.parity: str = serial.PARITY_NONE,
+        self.stopbits: float = serial.STOPBITS_ONE,
+
+        self.receive_data_thread: threading.Thread = None
 
     def set_port(self, port: str) -> None:
         self.port = port
@@ -26,6 +33,15 @@ class SerialConnection:
 
     def set_baud_rate(self, baud_rate: int) -> None:
         self.baud_rate = baud_rate
+
+    def set_bytesize(self, bytesize: int) -> None:
+        self.bytesize = bytesize
+
+    def set_parity(self, parity: str) -> None:
+        self.parity = parity
+
+    def set_stopbits(self, stopbits: float) -> None:
+        self.stopbits = stopbits
 
     def open_connection(self) -> None:
         """
@@ -37,7 +53,8 @@ class SerialConnection:
         try:
             self.ser = serial.Serial(self.port, self.baud_rate)
             if self.ser:
-                threading.Thread(target=self.receive_data, daemon=True).start()
+                self.is_open = True
+                self.receive_data_thread = threading.Thread(target=self.receive_data, daemon=True).start()
                 SerialConnection.update_connection_status(True, f"Connected to {self.port} at {self.baud_rate} baud.", (0, 255, 0, 255))
         except serial.SerialException as e:
             print(f"Failed to open serial port: {e}")
@@ -57,7 +74,7 @@ class SerialConnection:
         Receives data from the serial port and displays it in the terminal.
         """
 
-        while True:
+        while self.is_open:
             if self.ser.in_waiting:
                 incoming_data = self.ser.read(self.ser.in_waiting)
                 incoming_data_str = " ".join([f"{byte:02X}" for byte in incoming_data])
@@ -73,8 +90,11 @@ class SerialConnection:
         """
         Closes the serial connection.
         """
+        if self.receive_data_thread:
+            self.receive_data_thread.join()
 
         if self.ser:
+            self.is_open = False
             self.ser.close()
             self.ser = None
             SerialConnection.update_connection_status(False, "Disconnected", (255, 0, 0, 255))
@@ -89,7 +109,18 @@ class SerialConnection:
     def update_connection_status(connected: bool, status: str, color):
         dpg.set_value("connection_status", status)
         dpg.configure_item("connection_status", color=color)
+        dpg.set_value("connection_status_terminal", status)
+        dpg.configure_item("connection_status_terminal", color=color)
         dpg.set_value("connected", connected)
+        dpg.configure_item("port_combo", enabled=not connected)
+        dpg.configure_item("baudrate_input", enabled=not connected)
+        dpg.configure_item("databits_combo", enabled=not connected)
+        dpg.configure_item("stopbits_combo", enabled=not connected)
+        dpg.configure_item("parity_combo", enabled=not connected)
+        dpg.configure_item("connect_button", enabled=not connected)
+        dpg.configure_item("disconnect_button", enabled=connected)
+        dpg.configure_item("console_input_text", enabled=connected)
+        dpg.configure_item("send_button", enabled=connected)
 
     @staticmethod
     def get_available_ports():

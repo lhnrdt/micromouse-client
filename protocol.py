@@ -77,3 +77,20 @@ class Protocol:
         byte_value = int_value.to_bytes(1, byteorder='big')
 
         return byte_value
+
+    @staticmethod
+    def interpret_hex_command(command):
+        """
+        Interprets a hex command string into a list of bytes objects.
+        :param command: The hex command string to interpret.
+        :return: A list of bytes objects.
+        """
+        out: list[bytes] = []
+        tokens = command.split(" ")
+        if len(tokens) != 4:
+            raise ValueError("Must be 4 values separated by spaces.")
+
+        for token in tokens:
+            # convert token to bytes object e.g. AB -> b'\xAB'
+            out.append(bytes.fromhex(token))
+        return out
