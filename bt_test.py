@@ -1,35 +1,34 @@
 import asyncio
 from bleak import BleakClient
 
-device_address = "40:84:32:50:91:1B"  # TurboRodent
-# device_address = "40:84:32:58:38:1F"  # Wall.M
-UART_SERVICE_UUID = "346864dc0fbc4aa48de3e6c0192bccdc"
-RX_CHAR_UUID = "49535343-8841-43f4-a8d4-ecbe34729bb3"  # Example TX Characteristic UUID
-TX_CHAR_UUID = "49535343-1e4d-4bd9-ba61-23C647249616"  # The characteristic UUID you mentioned
+
+# Your BLE device's address here (replace with the actual device address)
+DEVICE_ADDRESS = "40:84:32:50:91:1B"
+
+# The UUID of the characteristic you want to read from
+CHARACTERISTIC_UUID = "114ac0df-afd9-4206-b983-6424f57ea3ec"
 
 
-async def connect_and_read(address):
-    async with BleakClient(address, winrt=dict(use_cached_services=False)) as client:
-        # Check if we're connected
-        if client.is_connected:
-            print(f"Connected to {address}")
+async def read_characteristic_every_500ms(client, characteristic_uuid):
+    try:
+        while True:
+            value = await client.read_gatt_char(characteristic_uuid)
+            print("Characteristic value:", value)
+            await asyncio.sleep(0.01)  # Sleep for 500ms
+    except Exception as e:
+        print("Error:", e)
 
-            # discover services
-            services = client.services.services
 
-            print(services)
-
-            for handle, service in services.items():
-                print(f"Service: {service}")
-                for characteristic in service.characteristics:
-                    print(f"Characteristic: {characteristic}")
+async def main():
+    async with BleakClient(DEVICE_ADDRESS) as client:
+        # Connect to the device
+        connected = await client.is_connected()
+        if connected:
+            print("Connected to the device.")
+            await read_characteristic_every_500ms(client, CHARACTERISTIC_UUID)
         else:
-            print(f"Failed to connect to {address}")
+            print("Failed to connect to the device.")
 
-
-def handle_rx(sender, data):
-    print(f"Received data: {data}")
-
-
+# Run the main function
 loop = asyncio.get_event_loop()
-loop.run_until_complete(connect_and_read(device_address))
+loop.run_until_complete(main())
