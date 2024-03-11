@@ -1,5 +1,6 @@
 import asyncio
 from bleak import BleakClient
+from datetime import datetime
 
 
 class BLEDevice:
@@ -10,9 +11,10 @@ class BLEDevice:
         self.sensor_service_uuid = "81a86640-33ac-4bc9-8b97-e1e34eaaa90e"
         self.sensor_characteristics = []
         self.polling = False  # Flag to control polling
+        self.data = {}  # Dictionary to store data for each characteristic
 
     async def connect(self):
-        self.client = BleakClient(self.address)
+        self.client = BleakClient(self.address, winrt={"use_cached_services": False})
         await self.client.connect()
         self.connected = self.client.is_connected
         if self.connected:
@@ -36,9 +38,14 @@ class BLEDevice:
                     print(f" - {char.uuid}")
 
     async def poll_characteristic_async(self, char_uuid, polling_interval_ms):
-        while self.connected and self.polling:  # Check the polling flag
+        self.data[char_uuid] = []  # Initialize the list for this characteristic
+        while self.connected and self.polling:
             value = await self.client.read_gatt_char(char_uuid)
+            timestamp = datetime.now()  # Get current time
+            # data is eg. bytearray(b'\x01') so convert to int
+            value = int.from_bytes(value, byteorder="little")
             print(f"Read from {char_uuid}: {value}")
+            self.data[char_uuid].append((timestamp, value))  # Store data with timestamp
             await asyncio.sleep(polling_interval_ms / 1000)
 
     async def start_polling(self, polling_interval_ms=500):
