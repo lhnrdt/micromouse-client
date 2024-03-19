@@ -119,8 +119,9 @@ class MouseClient:
         Creates the visualizer in the GUI.
         """
         with dpg.window(label="Visualizer", width=800, height=600, pos=(1000, 300)):
-            with dpg.plot(label="Mouse Data", height=-1, width=-1, anti_aliased=True, fit_button=True):
+            with dpg.plot(label="Mouse Data", height=-1, width=-1, anti_aliased=True, use_local_time=True, use_24hour_clock=True, use_ISO8601=True):
                 dpg.add_plot_legend()
+                
                 dpg.add_plot_axis(dpg.mvXAxis, label="Time", tag="x_axis", time=True)
 
                 for key in self.receive_buffer.keys():
@@ -131,7 +132,6 @@ class MouseClient:
         """
         Updates the data in the visualizer.
         """
-        start_time = datetime.now()
 
         for key, data_points in self.receive_buffer.items():
             # times = [(timestamp - start_time).total_seconds() for timestamp, _ in data_points]

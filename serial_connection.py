@@ -13,7 +13,7 @@ class SerialConnection:
     """
 
     START_OF_FRAME = 0x03
-    DATA_FORMAT = '>Hf'  # Little-endian unsigned short and float
+    DATA_FORMAT = '>Hfh'  # Little-endian unsigned short and float and signed short
     FRAME_SIZE = struct.calcsize(DATA_FORMAT) + 2  # Including start and end bytes
 
     def __init__(self) -> None:

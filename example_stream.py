@@ -6,14 +6,9 @@ import struct
 START_OF_FRAME = 0x03
 END_OF_FRAME = ~START_OF_FRAME & 0xFF
 
-# data <03><01><23><3f><9e><04><19><fc>
-packet = bytearray([
-    # SOF    <     INT    >    <            FLOAT             >    <EOT>
-    START_OF_FRAME,    0x01,    0x23,    0x3f,    0x9e,    0x04,    0x19,   END_OF_FRAME
-])
-
-
 # send frame every 40ms to BLE port using pyserial
+
+
 def send_frame():
     ser = serial.Serial('COM11', 9600)
     try:
@@ -33,12 +28,14 @@ def generate_packet():
     # generate a random integer and float
     integer = random.randint(0, 1024)
     float_val = random.random() * 100
+    integer2 = random.randint(-128, 128)
 
     # build the packet with start of frame, integer, float and end of frame
     return bytearray([
         START_OF_FRAME,
         *integer.to_bytes(2, 'big'),
         *bytearray(struct.pack('>f', float_val)),
+        *integer2.to_bytes(2, 'big', signed=True),
         END_OF_FRAME
     ])
 
