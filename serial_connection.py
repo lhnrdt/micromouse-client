@@ -1,4 +1,5 @@
 import serial
+import struct
 from serial.tools.list_ports import comports
 import dearpygui.dearpygui as dpg
 import threading
@@ -10,6 +11,10 @@ class SerialConnection:
     """
     A class to represent a serial connection to the mouse.
     """
+
+    START_OF_FRAME = 0x03
+    DATA_FORMAT = '>Hf'  # Little-endian unsigned short and float
+    FRAME_SIZE = struct.calcsize(DATA_FORMAT) + 2  # Including start and end bytes
 
     def __init__(self) -> None:
         """
@@ -25,6 +30,7 @@ class SerialConnection:
         self.stopbits: float = serial.STOPBITS_ONE,
 
         self.receive_data_thread: threading.Thread = None
+        self.receive_callback = None
 
     def set_port(self, port: str) -> None:
         self.port = port
@@ -75,16 +81,36 @@ class SerialConnection:
         Receives data from the serial port and displays it in the terminal.
         """
 
-        while self.is_open:
-            incoming_data = self.ser.read(self.ser.in_waiting)
-            incoming_data_str = " ".join([f"{byte:02X}" for byte in incoming_data])
-            print(incoming_data_str)
-            # add text to terminal output window
-            with dpg.group(parent="terminal_output_window", horizontal=True):
-                dpg.add_text("[TurboRodent]:", color=(0, 255, 0, 255))
-                dpg.add_text(incoming_data_str)
+        # Attempt to synchronize and read a valid frame
+        while True:
+            # Read the start of frame byte
+            start_byte = self.ser.read(1)
+            if not start_byte:
+                continue  # Timeout or other error
 
-            dpg.set_y_scroll("terminal_output_window", dpg.get_y_scroll_max("terminal_output_window") + 1000)
+            if start_byte[0] == SerialConnection.START_OF_FRAME:
+                # Attempt to read the rest of the frame
+                frame = self.ser.read(SerialConnection.FRAME_SIZE - 1)
+                if len(frame) != SerialConnection.FRAME_SIZE - 1:
+                    continue  # Not enough bytes for a full frame, try to resynchronize
+
+                data = frame[:-1]  # Extract data bytes
+                end_byte = frame[-1]
+
+                # Validate end byte (one's complement of start byte)
+                if end_byte == (~SerialConnection.START_OF_FRAME & 0xFF):
+                    try:
+                        if self.receive_callback:
+                            unpacked_data = struct.unpack(SerialConnection.DATA_FORMAT, data)
+                            self.receive_callback(unpacked_data)
+                    except struct.error:
+                        continue  # Failed to unpack, try to resynchronize
+                else:
+                    # End byte does not match, discard this frame and resynchronize
+                    continue
+            else:
+                # Not the start byte, continue looking
+                continue
 
     def close_connection(self) -> None:
         """

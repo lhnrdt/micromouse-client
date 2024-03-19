@@ -2,6 +2,9 @@ import dearpygui.dearpygui as dpg
 from serial_connection import SerialConnection
 from protocol import Protocol
 from variable import Variable
+import struct
+from collections import deque
+from datetime import datetime
 
 
 class MouseClient:
@@ -9,6 +12,8 @@ class MouseClient:
     This class is responsible for creating the GUI and handling the user input.
     It uses the SerialConnection class to send and receive data from the serial port.
     """
+
+    MAX_BUFFER_SIZE = 1000
 
     def __init__(self):
         """
@@ -20,6 +25,9 @@ class MouseClient:
 
         self.connection.set_port(self.available_ports[0].device)
         self.connection.set_baud_rate(57600)
+        self.connection.receive_callback = self.on_receive_data
+
+        self.receive_buffer = self.create_receive_buffer(SerialConnection.DATA_FORMAT)
 
         dpg.create_context()
         dpg.create_viewport(title='Terminal', width=800, height=600)
@@ -38,6 +46,16 @@ class MouseClient:
         self.show_terminal()
         self.show_variable_editor()
         self.show_visualizer()
+
+    def create_receive_buffer(self, data_format='>Hf'):
+        """
+        Creates a receive buffer for the given data format. The buffer is a dictionary with keys for each entry in the
+        data format.
+        """
+        example_values = struct.unpack(data_format, b'\x00' * struct.calcsize(data_format))
+        keys = [f"{type(value).__name__}{i}" for i, value in enumerate(example_values)]
+        # Create a dictionary with buffers of specified size for each key that store the last n received values
+        return {key: deque(maxlen=MouseClient.MAX_BUFFER_SIZE) for key in keys}
 
     def show_connection_menu(self):
         """
@@ -89,8 +107,8 @@ class MouseClient:
                     tag="parity_combo",
                 )
 
-                dpg.add_button(label="Disconnect", callback=self.connection.close_connection, tag="disconnect_button")
                 dpg.add_button(label="Connect", callback=self.connection.open_connection, tag="connect_button")
+                dpg.add_button(label="Disconnect", callback=self.connection.close_connection, tag="disconnect_button")
 
             with dpg.group(horizontal=True):
                 dpg.add_text("Connection Status:")
@@ -100,9 +118,26 @@ class MouseClient:
         """
         Creates the visualizer in the GUI.
         """
-        with dpg.window(label="Visualizer"):
-            dpg.add_text("Visualizer")
-            dpg.add_separator()
+        with dpg.window(label="Visualizer", width=800, height=600, pos=(1000, 300)):
+            with dpg.plot(label="Mouse Data", height=-1, width=-1, anti_aliased=True, fit_button=True):
+                dpg.add_plot_legend()
+                dpg.add_plot_axis(dpg.mvXAxis, label="Time", tag="x_axis", time=True)
+
+                for key in self.receive_buffer.keys():
+                    y_axis = dpg.add_plot_axis(dpg.mvYAxis, label="Value")
+                    dpg.add_line_series([], [], label=key, parent=y_axis, tag=f"series_{key}")
+
+    def update_plot_data(self):
+        """
+        Updates the data in the visualizer.
+        """
+        start_time = datetime.now()
+
+        for key, data_points in self.receive_buffer.items():
+            # times = [(timestamp - start_time).total_seconds() for timestamp, _ in data_points]
+            timestamps = [datetime.timestamp(timestamp) for timestamp, _ in data_points]
+            values = [value for _, value in data_points]
+            dpg.set_value(f"series_{key}", [timestamps, values])
 
     def show_terminal(self):
         """
@@ -176,6 +211,24 @@ class MouseClient:
             dpg.add_text(f"Failed to send command: {e}", parent="terminal_output_window", color=(255, 0, 0, 255))
             print(f"Failed to send command: {e}")
         dpg.set_y_scroll("terminal_output_window", dpg.get_y_scroll_max("terminal_output_window") + 1000)
+
+    def on_receive_data(self, data):
+        """
+        Callback for when data is received from the serial port.
+        """
+
+        # Add the received data to the receive buffer
+        for key, value in zip(self.receive_buffer.keys(), data):
+            # append the received data to the buffer along with the current time
+            self.receive_buffer[key].append((datetime.now(), value))
+
+        self.update_plot_data()
+
+        # with dpg.group(parent="terminal_output_window", horizontal=True):
+        #     dpg.add_text("[TurboRodent]:", color=(0, 255, 0, 255))
+        #     for variable in data:
+        #         dpg.add_text(str(variable))
+        # dpg.set_y_scroll("terminal_output_window", dpg.get_y_scroll_max("terminal_output_window") + 1000)
 
     def on_send_hex_command(self, command):
         """
