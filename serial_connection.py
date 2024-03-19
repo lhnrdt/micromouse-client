@@ -3,6 +3,7 @@ from serial.tools.list_ports import comports
 import dearpygui.dearpygui as dpg
 import threading
 from typing import Optional
+from serial.tools.list_ports_common import ListPortInfo
 
 
 class SerialConnection:
@@ -75,16 +76,15 @@ class SerialConnection:
         """
 
         while self.is_open:
-            if self.ser.in_waiting:
-                incoming_data = self.ser.read(self.ser.in_waiting)
-                incoming_data_str = " ".join([f"{byte:02X}" for byte in incoming_data])
-                print(incoming_data_str)
-                # add text to terminal output window
-                with dpg.group(parent="terminal_output_window", horizontal=True):
-                    dpg.add_text("[TurboRodent]:", color=(0, 255, 0, 255))
-                    dpg.add_text(incoming_data_str)
+            incoming_data = self.ser.read(self.ser.in_waiting)
+            incoming_data_str = " ".join([f"{byte:02X}" for byte in incoming_data])
+            print(incoming_data_str)
+            # add text to terminal output window
+            with dpg.group(parent="terminal_output_window", horizontal=True):
+                dpg.add_text("[TurboRodent]:", color=(0, 255, 0, 255))
+                dpg.add_text(incoming_data_str)
 
-                dpg.set_y_scroll("terminal_output_window", dpg.get_y_scroll_max("terminal_output_window") + 1000)
+            dpg.set_y_scroll("terminal_output_window", dpg.get_y_scroll_max("terminal_output_window") + 1000)
 
     def close_connection(self) -> None:
         """
@@ -127,4 +127,6 @@ class SerialConnection:
         """
         Returns a list of available serial ports.
         """
-        return comports()
+        virtual_port = ListPortInfo("COM9")
+        ports = comports()
+        return ports + [virtual_port]

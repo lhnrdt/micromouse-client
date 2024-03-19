@@ -1,3 +1,5 @@
 .conda
+.mmclient
+.ble
 demo.py
 __pycache__

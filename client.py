@@ -1,6 +1,7 @@
 import dearpygui.dearpygui as dpg
 from serial_connection import SerialConnection
 from protocol import Protocol
+from variable import Variable
 
 
 class MouseClient:
@@ -24,6 +25,8 @@ class MouseClient:
         dpg.create_viewport(title='Terminal', width=800, height=600)
         dpg.setup_dearpygui()
 
+        self.variables = [Variable(Variable.PICSize.INT)] * 2 + [Variable(Variable.PICSize.FLOAT)] * 5
+
         # import dearpygui.demo as demo
         # demo.show_demo()
 
@@ -33,7 +36,8 @@ class MouseClient:
         self.show_connection_menu()
 
         self.show_terminal()
-        # self.show_visualizer()
+        self.show_variable_editor()
+        self.show_visualizer()
 
     def show_connection_menu(self):
         """
@@ -98,6 +102,7 @@ class MouseClient:
         """
         with dpg.window(label="Visualizer"):
             dpg.add_text("Visualizer")
+            dpg.add_separator()
 
     def show_terminal(self):
         """
@@ -135,6 +140,16 @@ class MouseClient:
 
             with dpg.child_window(tag="terminal_output_window"):
                 dpg.add_text("Welcome to the terminal!", tag="terminal_output")
+
+    def show_variable_editor(self):
+        """
+        Creates the variable editor in the GUI.
+        """
+        with dpg.window(label="Variable Editor", pos=(600, 0)):
+            dpg.add_text("Variable Editor")
+            dpg.add_separator()
+            for variable in self.variables:
+                dpg.add_text(variable)
 
     def on_send_command(self, command):
         """
