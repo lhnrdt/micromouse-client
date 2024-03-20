@@ -6,6 +6,8 @@ import struct
 from collections import deque
 from datetime import datetime
 
+import numpy as np
+
 
 class MouseClient:
     """
@@ -13,7 +15,31 @@ class MouseClient:
     It uses the SerialConnection class to send and receive data from the serial port.
     """
 
-    MAX_BUFFER_SIZE = 1000
+    MOUSE_NAME = "TurboRodent"
+    MAX_BUFFER_SIZE = 10000
+    MAX_SENSOR_DISTANCE_MM = 150
+
+    T_ROBOT_SENSOR_LEFT = np.array([[0, -1, 37],
+                                    [1, 0, 45],
+                                    [0, 0, 1]])
+
+    T_ROBOT_SENSOR_DIAG_LEFT = np.array([[np.cos(np.pi / 4), -np.sin(np.pi / 4), 55],
+                                        [np.sin(np.pi / 4), np.cos(np.pi / 4), 37],
+                                        [0, 0, 1]])
+
+    T_ROBOT_SENSOR_FRONT = np.array([[1, 0, 75],
+                                    [0, 1, 0],
+                                    [0, 0, 1]])
+
+    T_ROBOT_SENSOR_DIAG_RIGHT = np.array([[np.cos(np.pi / 4), np.sin(np.pi / 4), 55],
+                                          [-np.sin(np.pi / 4), np.cos(np.pi / 4), -37],
+                                          [0, 0, 1]])
+
+    T_ROBOT_SENSOR_RIGHT = np.array([[0, 1, 37],
+                                    [-1, 0, -45],
+                                    [0, 0, 1]])
+
+    T_ROBOT_SENSORS = [T_ROBOT_SENSOR_LEFT, T_ROBOT_SENSOR_DIAG_LEFT, T_ROBOT_SENSOR_FRONT, T_ROBOT_SENSOR_DIAG_RIGHT, T_ROBOT_SENSOR_RIGHT]
 
     def __init__(self):
         """
@@ -28,6 +54,20 @@ class MouseClient:
         self.connection.receive_callback = self.on_receive_data
 
         self.receive_buffer = self.create_receive_buffer(SerialConnection.DATA_FORMAT)
+        self.odometry_data = {
+            "position_x": deque(maxlen=MouseClient.MAX_BUFFER_SIZE),
+            "position_y": deque(maxlen=MouseClient.MAX_BUFFER_SIZE),
+            "sensor_left_x": deque(maxlen=MouseClient.MAX_BUFFER_SIZE),
+            "sensor_left_y": deque(maxlen=MouseClient.MAX_BUFFER_SIZE),
+            "sensor_diag_left_x": deque(maxlen=MouseClient.MAX_BUFFER_SIZE),
+            "sensor_diag_left_y": deque(maxlen=MouseClient.MAX_BUFFER_SIZE),
+            "sensor_front_x": deque(maxlen=MouseClient.MAX_BUFFER_SIZE),
+            "sensor_front_y": deque(maxlen=MouseClient.MAX_BUFFER_SIZE),
+            "sensor_diag_right_x": deque(maxlen=MouseClient.MAX_BUFFER_SIZE),
+            "sensor_diag_right_y": deque(maxlen=MouseClient.MAX_BUFFER_SIZE),
+            "sensor_right_x": deque(maxlen=MouseClient.MAX_BUFFER_SIZE),
+            "sensor_right_y": deque(maxlen=MouseClient.MAX_BUFFER_SIZE),
+        }
 
         dpg.create_context()
         dpg.create_viewport(title='Terminal', width=800, height=600)
@@ -44,8 +84,9 @@ class MouseClient:
         self.show_connection_menu()
 
         self.show_terminal()
-        self.show_variable_editor()
+        # self.show_variable_editor()
         self.show_visualizer()
+        self.terminal_buffer_size = 0
 
     def create_receive_buffer(self, data_format='>Hf'):
         """
@@ -53,7 +94,8 @@ class MouseClient:
         data format.
         """
         example_values = struct.unpack(data_format, b'\x00' * struct.calcsize(data_format))
-        keys = [f"{type(value).__name__}{i}" for i, value in enumerate(example_values)]
+        # keys = [f"{type(value).__name__}{i}" for i, value in enumerate(example_values)]
+        keys = [SerialConnection.DATA_NAMES[i] for i, value in enumerate(example_values)]
         # Create a dictionary with buffers of specified size for each key that store the last n received values
         return {key: deque(maxlen=MouseClient.MAX_BUFFER_SIZE) for key in keys}
 
@@ -108,43 +150,111 @@ class MouseClient:
                 )
 
                 dpg.add_button(label="Connect", callback=self.connection.open_connection, tag="connect_button")
-                dpg.add_button(label="Disconnect", callback=self.connection.close_connection, tag="disconnect_button")
+                dpg.add_button(label="Disconnect", callback=self.on_disconnect, tag="disconnect_button")
 
             with dpg.group(horizontal=True):
                 dpg.add_text("Connection Status:")
                 dpg.add_text("Disconnected", tag="connection_status", color=(255, 0, 0, 255))
 
+    def on_disconnect(self):
+        """
+        Callback for when the disconnect button is pressed.
+        """
+        self.connection.close_connection()
+        for key in self.odometry_data.keys():
+            self.odometry_data[key].clear()
+        self.update_plot_data(None)
+
     def show_visualizer(self):
         """
         Creates the visualizer in the GUI.
         """
-        with dpg.window(label="Visualizer", width=800, height=600, pos=(1000, 300)):
+        with dpg.window(label="Visualizer", width=800, height=600, pos=(0, 300)):
+            # create a theme for the plot
+            with dpg.theme(tag="plot_theme"):
+                with dpg.theme_component(dpg.mvScatterSeries):
+                    dpg.add_theme_color(dpg.mvPlotCol_Line, (255, 255, 255, 127), category=dpg.mvThemeCat_Plots)
+                    dpg.add_theme_style(dpg.mvPlotStyleVar_MarkerSize, 2, category=dpg.mvThemeCat_Plots)
+
             with dpg.plot(label="Mouse Data", height=-1, width=-1, anti_aliased=True, use_local_time=True, use_24hour_clock=True, use_ISO8601=True):
                 dpg.add_plot_legend()
-                
+
                 dpg.add_plot_axis(dpg.mvXAxis, label="Time", tag="x_axis", time=True)
+                dpg.add_plot_axis(dpg.mvYAxis, label="Value", tag="y_axis")
 
-                for key in self.receive_buffer.keys():
-                    y_axis = dpg.add_plot_axis(dpg.mvYAxis, label="Value")
-                    dpg.add_line_series([], [], label=key, parent=y_axis, tag=f"series_{key}")
+        with dpg.window(label="Position", width=1000, height=1000, pos=(800, 0)):
+            with dpg.plot(label="odometry", height=-1, width=-1, anti_aliased=True, equal_aspects=True):
+                dpg.add_plot_axis(dpg.mvXAxis, label="Position X", tag="posx_axis")
+                dpg.add_plot_axis(dpg.mvYAxis, label="Position Y", tag="posy_axis")
 
-    def update_plot_data(self):
+            dpg.set_axis_limits("posx_axis", -1000, 1000)
+            dpg.set_axis_limits_auto("posx_axis")
+
+        # sensor data
+        for key in self.receive_buffer.keys():
+            if "sensor" in key:
+                dpg.add_line_series([], [], label=key, parent="y_axis", tag=f"series_{key}")
+                scatter_series = dpg.add_scatter_series([], [], label=key, parent="posy_axis", tag=f"odometry_series_{key}")
+                dpg.bind_item_theme(scatter_series, "plot_theme")
+            if "position_y" in key:
+                dpg.add_line_series([], [], label=key, parent="posy_axis", tag=f"odometry_series_{key}")
+
+    def update_plot_data(self, data):
         """
         Updates the data in the visualizer.
         """
 
-        for key, data_points in self.receive_buffer.items():
-            # times = [(timestamp - start_time).total_seconds() for timestamp, _ in data_points]
-            timestamps = [datetime.timestamp(timestamp) for timestamp, _ in data_points]
-            values = [value for _, value in data_points]
-            dpg.set_value(f"series_{key}", [timestamps, values])
+        if data is not None:
+            pos_x = data[SerialConnection.DATA_NAMES_ENUM.position_x.value - 1]
+            pos_y = data[SerialConnection.DATA_NAMES_ENUM.position_y.value - 1]
+            angle_theta = data[SerialConnection.DATA_NAMES_ENUM.angle_theta.value - 1]
+
+            self.odometry_data["position_x"].append(pos_x)
+            self.odometry_data["position_y"].append(pos_y)
+
+            t_world_robot = np.array([[np.cos(angle_theta), -np.sin(angle_theta), pos_x],
+                                      [np.sin(angle_theta), np.cos(angle_theta), pos_y],
+                                      [0, 0, 1]])
+
+            for i, T_ROBOT_SENSOR in enumerate(MouseClient.T_ROBOT_SENSORS):
+
+                distance = data[i + 3]
+
+                if distance >= MouseClient.MAX_SENSOR_DISTANCE_MM:
+                    continue
+
+                distance_vector_sensor = np.array([[distance],
+                                                   [0],
+                                                   [1]])
+                distance_vector_world = t_world_robot @ T_ROBOT_SENSOR @ distance_vector_sensor
+                x, y, _ = distance_vector_world.flatten()
+
+                self.odometry_data[f"{SerialConnection.DATA_NAMES[i + 3]}_x"].append(x)
+                self.odometry_data[f"{SerialConnection.DATA_NAMES[i + 3]}_y"].append(y)
+
+        dpg.set_value("odometry_series_position_y", [list(self.odometry_data["position_x"]), list(self.odometry_data["position_y"])])
+
+        dpg.set_value("odometry_series_sensor_left", [list(self.odometry_data["sensor_left_x"]), list(self.odometry_data["sensor_left_y"])])
+        dpg.set_value("odometry_series_sensor_diag_left", [list(self.odometry_data["sensor_diag_left_x"]), list(self.odometry_data["sensor_diag_left_y"])])
+        dpg.set_value("odometry_series_sensor_front", [list(self.odometry_data["sensor_front_x"]), list(self.odometry_data["sensor_front_y"])])
+        dpg.set_value("odometry_series_sensor_diag_right", [list(self.odometry_data["sensor_diag_right_x"]), list(self.odometry_data["sensor_diag_right_y"])])
+        dpg.set_value("odometry_series_sensor_right", [list(self.odometry_data["sensor_right_x"]), list(self.odometry_data["sensor_right_y"])])
+
+        # for key, data_points in self.receive_buffer.items():
+        #     # times = [(timestamp - start_time).total_seconds() for timestamp, _ in data_points]
+        #     if "sensor" in key:
+        #         timestamps = list(data_points)
+        #         timestamps = [datetime.timestamp(timestamp) for timestamp, _ in timestamps]
+        #         values = list(data_points)
+        #         values = [value for _, value in values]
+        #         dpg.set_value(f"series_{key}", [timestamps, values])
 
     def show_terminal(self):
         """
         Creates the terminal in the GUI.
         """
         # Create the main window with enough height to fit both child windows
-        with dpg.window(label="Terminal", pos=(0, 300), width=1000, height=600):
+        with dpg.window(label="Terminal", pos=(0, 250), width=800, height=300):
 
             with dpg.group(horizontal=True):
                 dpg.add_text("Connection Status:")
@@ -220,15 +330,20 @@ class MouseClient:
         # Add the received data to the receive buffer
         for key, value in zip(self.receive_buffer.keys(), data):
             # append the received data to the buffer along with the current time
-            self.receive_buffer[key].append((datetime.now(), value))
+            if "sensor" in key:
+                self.receive_buffer[key].append((datetime.now(), value))
 
-        self.update_plot_data()
+        self.update_plot_data(data)
 
-        # with dpg.group(parent="terminal_output_window", horizontal=True):
-        #     dpg.add_text("[TurboRodent]:", color=(0, 255, 0, 255))
-        #     for variable in data:
-        #         dpg.add_text(str(variable))
-        # dpg.set_y_scroll("terminal_output_window", dpg.get_y_scroll_max("terminal_output_window") + 1000)
+        with dpg.group(parent="terminal_output_window", horizontal=True):
+            dpg.add_text(f"[{MouseClient.MOUSE_NAME}]:", color=(0, 255, 0, 255))
+            for variable in data:
+                dpg.add_text(str(variable))
+                self.terminal_buffer_size += 1
+        if self.terminal_buffer_size > 1000:
+            dpg.delete_item("terminal_output_window", children_only=True)
+            self.terminal_buffer_size = 0
+        dpg.set_y_scroll("terminal_output_window", dpg.get_y_scroll_max("terminal_output_window") + 1000)
 
     def on_send_hex_command(self, command):
         """
@@ -251,8 +366,8 @@ class MouseClient:
         """
         dpg.show_viewport()
         dpg.maximize_viewport()
-        dpg.set_viewport_vsync(False)
-        dpg.start_dearpygui()
+        while dpg.is_dearpygui_running():
+            dpg.render_dearpygui_frame()
         dpg.destroy_context()
 
 

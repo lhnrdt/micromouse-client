@@ -5,6 +5,7 @@ import dearpygui.dearpygui as dpg
 import threading
 from typing import Optional
 from serial.tools.list_ports_common import ListPortInfo
+from enum import Enum
 
 
 class SerialConnection:
@@ -13,7 +14,11 @@ class SerialConnection:
     """
 
     START_OF_FRAME = 0x03
-    DATA_FORMAT = '>Hfh'  # Little-endian unsigned short and float and signed short
+    DATA_FORMAT = '<fffBBBBBBf'
+    # create an enum for
+    DATA_NAMES = ('position_x', 'position_y', 'angle_theta', 'sensor_left', 'sensor_diag_left', 'sensor_front', 'sensor_diag_right', 'sensor_right', 'direction', 'estimated_angle')
+    DATA_NAMES_ENUM = Enum('DataNames', " ".join(DATA_NAMES))
+
     FRAME_SIZE = struct.calcsize(DATA_FORMAT) + 2  # Including start and end bytes
 
     def __init__(self) -> None:
