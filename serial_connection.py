@@ -202,6 +202,6 @@ class SerialConnection:
         """
         Returns a list of available serial ports.
         """
-        virtual_port = ListPortInfo("COM9")
+        virtual_port = ListPortInfo("/tmp/ttyBLE")
         ports = comports()
         return ports + [virtual_port]
