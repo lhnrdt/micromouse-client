@@ -95,6 +95,7 @@ class MouseClient:
 
         # to keep track of the number of lines in the terminal
         self.terminal_buffer_size = 0
+        self.terminal_text = "Welcome to the terminal!\n"
 
     def create_receive_buffer(self, data_format):
         """
@@ -176,6 +177,7 @@ class MouseClient:
         """
         self.connection.close_connection()
 
+    def clear_visualizer(self):
         # reset the receive buffer
         for key in self.odometry_data.keys():
             self.odometry_data[key].clear()
@@ -282,6 +284,16 @@ class MouseClient:
         """
         Creates the terminal in the GUI.
         """
+
+        dpg.show_style_editor()
+
+        # create a theme for the terminal
+        with dpg.theme(tag="terminal_theme"):
+            with dpg.theme_component(dpg.mvAll):
+                # remove spacing between widgets
+                dpg.add_theme_style(dpg.mvStyleVar_ItemSpacing, 0, 0, category=dpg.mvThemeCat_Core)
+                dpg.add_theme_style(dpg.mvStyleVar_FramePadding, 0, 0, category=dpg.mvThemeCat_Core)
+
         # Create the main window with enough height to fit both child windows
         with dpg.window(label="Terminal", pos=(0, 250), width=800, height=300):
 
@@ -314,6 +326,7 @@ class MouseClient:
 
             with dpg.child_window(tag="terminal_output_window"):
                 dpg.add_text("Welcome to the terminal!", tag="terminal_output")
+            dpg.bind_item_theme("terminal_output_window", "terminal_theme")
 
     def on_send_command(self, command):
         """
@@ -379,18 +392,28 @@ class MouseClient:
         #         self.terminal_buffer_size += 1
 
         # if the terminal buffer size is greater than 1000, clear the terminal
-        if self.terminal_buffer_size > 1000:
-            dpg.delete_item("terminal_output_window", children_only=True)
-            self.terminal_buffer_size = 0
+        # if self.terminal_buffer_size > 1000:
+        #     dpg.delete_item("terminal_output_window", children_only=True)
+        #     self.terminal_buffer_size = 0
 
-        # scroll the terminal to the bottom
-        dpg.set_y_scroll("terminal_output_window", dpg.get_y_scroll_max("terminal_output_window") + 1000)
+        # # scroll the terminal to the bottom
+        # dpg.set_y_scroll("terminal_output_window", dpg.get_y_scroll_max("terminal_output_window") + 1000)
 
     def on_receive_ascii_data(self, data):
         """
         Callback for when ascii data is received from the serial port.
         """
+
+        if data == '\x7F':
+            # if the received data is a DELETE clear the terminal
+            dpg.delete_item("terminal_output_window", children_only=True)
+            self.clear_visualizer()
+            print("Mouse reset detected, clearing terminal and visualizer")
+            return
+
         dpg.add_text(data, parent="terminal_output_window")  # add the received data to the terminal
+        # scroll the terminal to the bottom
+        dpg.set_y_scroll("terminal_output_window", dpg.get_y_scroll_max("terminal_output_window") + 1000)
 
     def on_send_hex_command(self, command):
         """
