@@ -13,7 +13,9 @@ class SerialConnection:
     A class to represent a serial connection to the mouse.
     """
 
-    START_OF_FRAME = 0x03
+    START_OF_VIS_FRAME = 0x03
+    START_OF_ASCII_FRAME = 0xE0
+
     DATA_FORMAT = '<fffBBBBBBf'
     # create an enum for
     DATA_NAMES = ('position_x', 'position_y', 'angle_theta', 'sensor_left', 'sensor_diag_left', 'sensor_front', 'sensor_diag_right', 'sensor_right', 'direction', 'estimated_angle')
@@ -36,6 +38,7 @@ class SerialConnection:
 
         self.receive_data_thread: threading.Thread = None
         self.receive_callback = None
+        self.receive_ascii_callback = None
 
     def set_port(self, port: str) -> None:
         self.port = port
@@ -90,32 +93,73 @@ class SerialConnection:
         while True:
             # Read the start of frame byte
             start_byte = self.ser.read(1)
+
             if not start_byte:
                 continue  # Timeout or other error
 
-            if start_byte[0] == SerialConnection.START_OF_FRAME:
-                # Attempt to read the rest of the frame
-                frame = self.ser.read(SerialConnection.FRAME_SIZE - 1)
-                if len(frame) != SerialConnection.FRAME_SIZE - 1:
-                    continue  # Not enough bytes for a full frame, try to resynchronize
-
-                data = frame[:-1]  # Extract data bytes
-                end_byte = frame[-1]
-
-                # Validate end byte (one's complement of start byte)
-                if end_byte == (~SerialConnection.START_OF_FRAME & 0xFF):
-                    try:
-                        if self.receive_callback:
-                            unpacked_data = struct.unpack(SerialConnection.DATA_FORMAT, data)
-                            self.receive_callback(unpacked_data)
-                    except struct.error:
-                        continue  # Failed to unpack, try to resynchronize
-                else:
-                    # End byte does not match, discard this frame and resynchronize
+            if start_byte[0] == SerialConnection.START_OF_VIS_FRAME:
+                if self.process_visualizer_frame():
+                    # If we successfully processed a frame, continue to the next iteration
                     continue
-            else:
-                # Not the start byte, continue looking
-                continue
+
+            if start_byte[0] == SerialConnection.START_OF_ASCII_FRAME:
+                if self.process_ascii_frame():
+                    # If we successfully processed a frame, continue to the next iteration
+                    continue
+
+    def process_visualizer_frame(self):
+
+        # Attempt to read the rest of the frame
+        frame = self.ser.read(SerialConnection.FRAME_SIZE - 1)
+        if len(frame) != SerialConnection.FRAME_SIZE - 1:
+            return False  # Not enough bytes for a full frame, try to resynchronize
+
+        data = frame[:-1]  # Extract data bytes
+        end_byte = frame[-1]
+
+        # Validate end byte (one's complement of start byte)
+        if end_byte == (~SerialConnection.START_OF_VIS_FRAME & 0xFF):
+            try:
+                if self.receive_callback:
+                    unpacked_data = struct.unpack(SerialConnection.DATA_FORMAT, data)
+                    self.receive_callback(unpacked_data)
+                    return True
+            except struct.error:
+                return False  # Failed to unpack, try to resynchronize
+
+        return False
+
+    def process_ascii_frame(self):
+        print("Received ASCII frame.")
+
+        # Next byte is supposed to be the length of the ASCII string
+        size = self.ser.read(2)
+
+        if not size:
+            return False  # Timeout or other error
+
+        size = int.from_bytes(size, 'little')
+        frame = self.ser.read(size + 1)
+
+        if len(frame) != size + 1:
+            return False  # Not enough bytes for a full frame, try to resynchronize
+
+        data = frame[:-1]  # Extract data bytes
+        print(data)
+        end_byte = frame[-1]
+        # Validate end byte (one's complement of start byte)
+        if end_byte == (~SerialConnection.START_OF_ASCII_FRAME & 0xFF):
+            try:
+                if self.receive_callback:
+                    self.receive_ascii_callback(data.decode('ascii', errors='ignore'))
+                    return True
+            except struct.error:
+                return False  # Failed to unpack, try to resynchronize
+            except UnicodeDecodeError:
+                print("Failed to decode ASCII frame.")
+                return False
+
+        return False
 
     def close_connection(self) -> None:
         """
