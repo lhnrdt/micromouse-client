@@ -42,6 +42,10 @@ class MouseClient:
     # List of transformation matrices for the sensors
     T_ROBOT_SENSORS = [T_ROBOT_SENSOR_LEFT, T_ROBOT_SENSOR_DIAG_LEFT, T_ROBOT_SENSOR_FRONT, T_ROBOT_SENSOR_DIAG_RIGHT, T_ROBOT_SENSOR_RIGHT]
 
+    WINDOW_SPLIT_MIDDLE = 800
+    WINDOW_WIDTH = 1920
+    WINDOW_HEIGHT = 1040
+
     def __init__(self):
         """
         Initializes the MouseClient class and creates the GUI.
@@ -119,7 +123,7 @@ class MouseClient:
         Creates the connection menu in the GUI.
         """
 
-        with dpg.window(label="Connection", width=400, pos=(0, 0)):
+        with dpg.window(label="Connection", width=MouseClient.WINDOW_SPLIT_MIDDLE, pos=(0, 0)):
 
             dpg.add_text("To edit settings you must be disconnected.")
 
@@ -177,40 +181,36 @@ class MouseClient:
         """
         self.connection.close_connection()
 
-    def clear_visualizer(self):
-        # reset the receive buffer
-        for key in self.odometry_data.keys():
-            self.odometry_data[key].clear()
-
-        # reset the plotted data
-        self.update_plot_data(None)
-
     def show_visualizer(self):
         """
         Creates the visualizer in the GUI.
         """
-        with dpg.window(label="Visualizer", width=800, height=600, pos=(0, 300)):
+        with dpg.window(label="Visualizer", width=MouseClient.WINDOW_WIDTH - MouseClient.WINDOW_SPLIT_MIDDLE, height=MouseClient.WINDOW_HEIGHT, pos=(MouseClient.WINDOW_SPLIT_MIDDLE, 0)):
             # create a theme for the plot
             with dpg.theme(tag="plot_theme"):
                 with dpg.theme_component(dpg.mvScatterSeries):
                     dpg.add_theme_color(dpg.mvPlotCol_Line, (255, 255, 255, 127), category=dpg.mvThemeCat_Plots)
                     dpg.add_theme_style(dpg.mvPlotStyleVar_MarkerSize, 2, category=dpg.mvThemeCat_Plots)
 
-            # create time series plot for the sensor data
-            with dpg.plot(label="Mouse Data", height=-1, width=-1, anti_aliased=True, use_local_time=True, use_24hour_clock=True, use_ISO8601=True):
-                dpg.add_plot_legend()
-
-                dpg.add_plot_axis(dpg.mvXAxis, label="Time", tag="x_axis", time=True)
-                dpg.add_plot_axis(dpg.mvYAxis, label="Value", tag="y_axis")
-
-        # creates odometry plot
-        with dpg.window(label="Position", width=1000, height=1000, pos=(800, 0)):
-            with dpg.plot(label="odometry", height=-1, width=-1, anti_aliased=True, equal_aspects=True):
+            # creates odometry plot
+            with dpg.plot(label="odometry", height=700, width=-1, anti_aliased=True, equal_aspects=True):
                 dpg.add_plot_axis(dpg.mvXAxis, label="Position X", tag="posx_axis")
                 dpg.add_plot_axis(dpg.mvYAxis, label="Position Y", tag="posy_axis")
 
             dpg.set_axis_limits("posx_axis", -1000, 1000)
             dpg.set_axis_limits_auto("posx_axis")
+
+            dpg.add_separator()
+
+            # create time series plot for the sensor data
+            with dpg.plot(label="Mouse Data", height=260, width=-1, anti_aliased=True, use_local_time=True, use_24hour_clock=True, use_ISO8601=True):
+                dpg.add_plot_legend()
+
+                dpg.add_plot_axis(dpg.mvXAxis, label="Time", tag="x_axis", time=True)
+                dpg.add_plot_axis(dpg.mvYAxis, label="Value", tag="y_axis")
+
+            with dpg.group(horizontal=True, height=30):
+                dpg.add_button(label="clear", callback=self.clear_visualizer)
 
         for key in self.receive_buffer.keys():
             if "sensor" in key:
@@ -219,6 +219,14 @@ class MouseClient:
                 dpg.bind_item_theme(scatter_series, "plot_theme")  # apply the theme to the scatter series
             if "position_y" in key:
                 dpg.add_line_series([], [], label=key, parent="posy_axis", tag=f"odometry_series_{key}")  # add a line series to the odometry plot
+
+    def clear_visualizer(self):
+        # reset the receive buffer
+        for key in self.odometry_data.keys():
+            self.odometry_data[key].clear()
+
+        # reset the plotted data
+        self.update_plot_data(None)
 
     def update_plot_data(self, data):
         """
@@ -285,8 +293,6 @@ class MouseClient:
         Creates the terminal in the GUI.
         """
 
-        dpg.show_style_editor()
-
         # create a theme for the terminal
         with dpg.theme(tag="terminal_theme"):
             with dpg.theme_component(dpg.mvAll):
@@ -295,11 +301,7 @@ class MouseClient:
                 dpg.add_theme_style(dpg.mvStyleVar_FramePadding, 0, 0, category=dpg.mvThemeCat_Core)
 
         # Create the main window with enough height to fit both child windows
-        with dpg.window(label="Terminal", pos=(0, 250), width=800, height=300):
-
-            with dpg.group(horizontal=True):
-                dpg.add_text("Connection Status:")
-                dpg.add_text("Disconnected", tag="connection_status_terminal", color=(255, 0, 0, 255))
+        with dpg.window(label="Terminal", pos=(0, 240), width=MouseClient.WINDOW_SPLIT_MIDDLE, height=MouseClient.WINDOW_HEIGHT - 240):
 
             with dpg.group(horizontal=True):
                 dpg.add_input_text(
@@ -320,13 +322,16 @@ class MouseClient:
                 dpg.add_button(label="Send", callback=lambda: self.on_send_hex_command(dpg.get_value("console_input_hex_text")), tag="send_button_hex")
 
             with dpg.group(horizontal=True):
-                dpg.add_button(label="clear", callback=lambda: dpg.delete_item("terminal_output_window", children_only=True))
+                dpg.add_button(label="clear", callback=self.clear_terminal)
 
             dpg.add_separator()
 
             with dpg.child_window(tag="terminal_output_window"):
                 dpg.add_text("Welcome to the terminal!", tag="terminal_output")
             dpg.bind_item_theme("terminal_output_window", "terminal_theme")
+
+    def clear_terminal(self):
+        dpg.delete_item("terminal_output_window", children_only=True)
 
     def on_send_command(self, command):
         """
@@ -406,7 +411,7 @@ class MouseClient:
 
         if data == '\x7F':
             # if the received data is a DELETE clear the terminal
-            dpg.delete_item("terminal_output_window", children_only=True)
+            self.clear_terminal()
             self.clear_visualizer()
             print("Mouse reset detected, clearing terminal and visualizer")
             return

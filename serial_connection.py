@@ -184,8 +184,6 @@ class SerialConnection:
     def update_connection_status(connected: bool, status: str, color):
         dpg.set_value("connection_status", status)
         dpg.configure_item("connection_status", color=color)
-        dpg.set_value("connection_status_terminal", status)
-        dpg.configure_item("connection_status_terminal", color=color)
         dpg.set_value("connected", connected)
         dpg.configure_item("port_combo", enabled=not connected)
         dpg.configure_item("baudrate_input", enabled=not connected)
