@@ -412,8 +412,13 @@ class MouseClient:
         if data == '\x7F':
             # if the received data is a DELETE clear the terminal
             self.clear_terminal()
+            print("Mouse reset detected, clearing terminal")
+            return
+        
+        if data == '\x8B':
+            # if the received data is an ESCAPE clear the visualizer
             self.clear_visualizer()
-            print("Mouse reset detected, clearing terminal and visualizer")
+            print("Mouse reset detected, clearing visualizer")
             return
 
         dpg.add_text(data, parent="terminal_output_window")  # add the received data to the terminal
