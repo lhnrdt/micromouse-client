@@ -4,24 +4,13 @@ from serial.tools.list_ports import comports
 import threading
 from typing import Optional
 from serial.tools.list_ports_common import ListPortInfo
-from enum import Enum
+from serial_frame import SerialFrame
 
 
 class SerialConnection:
     """
     A class to represent a serial connection to the mouse.
     """
-
-    FRAME_MARKER = 0x03
-    VIS_FRAME_MARKER = 0x4C
-    ASCII_FRAME_MARKER = 0xF4
-
-    DATA_FORMAT = '<fffBBBBBBf'
-    # create an enum for
-    DATA_NAMES = ('position_x', 'position_y', 'angle_theta', 'sensor_left', 'sensor_diag_left', 'sensor_front', 'sensor_diag_right', 'sensor_right', 'direction', 'estimated_angle')
-    DATA_NAMES_ENUM = Enum('DataNames', " ".join(DATA_NAMES))
-
-    FRAME_SIZE = struct.calcsize(DATA_FORMAT) + 2  # Including start and end bytes
 
     def __init__(self) -> None:
         """
@@ -99,17 +88,17 @@ class SerialConnection:
             if not start_byte:
                 continue  # Timeout or other error
 
-            if start_byte[0] == SerialConnection.FRAME_MARKER:
+            if start_byte[0] == SerialFrame.FRAME_MARKER:
 
                 # next byte should be the type of frame
                 topic_byte = self.ser.read(1)
 
-                if topic_byte[0] == SerialConnection.VIS_FRAME_MARKER:
+                if topic_byte[0] == SerialFrame.VIS_FRAME_MARKER:
                     if self.process_visualizer_frame():
                         # If we successfully processed a frame, continue to the next iteration
                         continue
 
-                if topic_byte[0] == SerialConnection.ASCII_FRAME_MARKER:
+                if topic_byte[0] == SerialFrame.ASCII_FRAME_MARKER:
                     if self.process_ascii_frame():
                         # If we successfully processed a frame, continue to the next iteration
                         continue
@@ -117,18 +106,18 @@ class SerialConnection:
     def process_visualizer_frame(self):
 
         # Attempt to read the rest of the frame
-        frame = self.ser.read(SerialConnection.FRAME_SIZE - 1)
-        if len(frame) != SerialConnection.FRAME_SIZE - 1:
+        frame = self.ser.read(SerialFrame.FRAME_SIZE - 1)
+        if len(frame) != SerialFrame.FRAME_SIZE - 1:
             return False  # Not enough bytes for a full frame, try to resynchronize
 
         data = frame[:-1]  # Extract data bytes
         end_byte = frame[-1]
 
         # Validate end byte (one's complement of start byte)
-        if end_byte == (~SerialConnection.FRAME_MARKER & 0xFF):
+        if end_byte == (~SerialFrame.FRAME_MARKER & 0xFF):
             try:
                 if self.receive_callback:
-                    unpacked_data = struct.unpack(SerialConnection.DATA_FORMAT, data)
+                    unpacked_data = struct.unpack(SerialFrame.FRAME_STRUCTURE, data)
                     self.receive_callback(unpacked_data)
                     return True
             except struct.error:
@@ -155,7 +144,7 @@ class SerialConnection:
         print(data)
         end_byte = frame[-1]
         # Validate end byte (one's complement of start byte)
-        if end_byte == (~SerialConnection.FRAME_MARKER & 0xFF):
+        if end_byte == (~SerialFrame.FRAME_MARKER & 0xFF):
             try:
                 if self.receive_callback:
                     self.receive_ascii_callback(data.decode('ascii', errors='ignore'))

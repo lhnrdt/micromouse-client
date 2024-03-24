@@ -41,7 +41,7 @@ class Terminal:
                 dpg.add_button(label="Send", callback=lambda: self.on_send_command(dpg.get_value("console_input_text")), tag="send_button")
 
             with dpg.group(horizontal=True):
-                dpg.add_button(label="clear", callback=self.clear_terminal)
+                dpg.add_button(label="clear", callback=self.clear)
 
             dpg.add_separator()
 
@@ -116,7 +116,7 @@ class Terminal:
         arg_string = " ".join([f"{value}" for key, value in args.items()])
         self.on_send_command(f"{command} {arg_string}")
 
-    def clear_terminal(self):
+    def clear(self):
         dpg.delete_item("terminal_output_window", children_only=True)
 
     def on_key_up(self, sender, app_data):
