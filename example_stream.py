@@ -20,6 +20,9 @@ MAX_SENSOR_CHANGE_MM_PER_SEC = 50
 
 SPEED = 200  # mm/s
 
+POS_X_MAX = 1080
+POS_Y_MAX = 1080
+
 position_x = 0
 position_y = 0
 angle_theta = 0
@@ -62,6 +65,9 @@ def generate_packet():
 
     position_x += SPEED * Math.cos(angle_theta) * (SEND_INTERVAL_MS / 1000.0)
     position_y += SPEED * Math.sin(angle_theta) * (SEND_INTERVAL_MS / 1000.0)
+
+    position_x = position_x % POS_X_MAX
+    position_y = position_y % POS_Y_MAX
 
     sensor_left += random.uniform(-MAX_SENSOR_CHANGE_MM_PER_SEC, MAX_SENSOR_CHANGE_MM_PER_SEC) * (SEND_INTERVAL_MS / 1000.0) + random.uniform(-SENSOR_VARIANCE_MM, SENSOR_VARIANCE_MM)
     sensor_diag_left += random.uniform(-MAX_SENSOR_CHANGE_MM_PER_SEC, MAX_SENSOR_CHANGE_MM_PER_SEC) * (SEND_INTERVAL_MS / 1000.0) + random.uniform(-SENSOR_VARIANCE_MM, SENSOR_VARIANCE_MM)

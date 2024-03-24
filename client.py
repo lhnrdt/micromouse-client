@@ -1,7 +1,7 @@
 import dearpygui.dearpygui as dpg
 import struct
 from collections import deque
-from datetime import datetime
+import time
 from connection_menu import ConnectionMenu
 from terminal import Terminal
 from visualizer import Visualizer
@@ -78,9 +78,9 @@ class MouseClient:
         for key, value in zip(self.receive_buffer.keys(), data):
             # append the received data to the buffer along with the current time
             if "sensor" in key:
-                self.receive_buffer[key].append((datetime.now(), value))
+                self.receive_buffer[key].append((time.time(), value))
 
-        self.visualizer.update_plot(data)
+        self.visualizer.update_visualizer(data)
 
     def on_receive_ascii_data(self, data):
         """

@@ -3,18 +3,21 @@ import numpy as np
 from collections import deque
 from mouse import Mouse
 from serial_frame import SerialFrame
-from datetime import datetime
+import time
 
 
 class Visualizer:
 
     MAX_BUFFER_SIZE = 10000
     MAZE_CELL_SIZE_MM = 180  # size of each cell in the maze in cm
+    TIME_SUBSTRACT_MS = 1_692_000_000  # substract this value from all timestamps to avoid overflow
 
     def __init__(self, receive_buffer,  dimensions: tuple[int, int], pos=(0, 0)) -> None:
         self.pos = pos
         self.dimensions = dimensions
         self.receive_buffer = receive_buffer
+        self.time_window_s = 10
+        self.show_live_data = True
         self.show()
 
         # Create a buffer for odometry data
@@ -54,23 +57,27 @@ class Visualizer:
                     dpg.add_theme_style(dpg.mvPlotStyleVar_MarkerSize, 2, category=dpg.mvThemeCat_Plots)
 
             # creates odometry plot
-            with dpg.plot(label="odometry", height=700, width=-1, anti_aliased=True, equal_aspects=True, tag="odometry_plot"):
+            with dpg.plot(label="odometry", height=600, width=-1, anti_aliased=True, equal_aspects=True, tag="odometry_plot"):
                 dpg.add_plot_axis(dpg.mvXAxis, label="Position X", tag="posx_axis")
                 dpg.add_plot_axis(dpg.mvYAxis, label="Position Y", tag="posy_axis")
 
-            # dpg.set_axis_limits("posx_axis", -1000, 1000)
+            with dpg.group(horizontal=True, height=30):
+                dpg.add_button(label="clear", callback=self.clear_odometry)
 
             dpg.add_separator()
 
             # create time series plot for the sensor data
-            with dpg.plot(label="Mouse Data", height=260, width=-1, anti_aliased=True, use_local_time=True, use_24hour_clock=True, use_ISO8601=True):
+            with dpg.plot(label="Mouse Data", height=260, width=-1, anti_aliased=True):
                 dpg.add_plot_legend()
 
-                dpg.add_plot_axis(dpg.mvXAxis, label="Time", tag="x_axis", time=True)
+                dpg.add_plot_axis(dpg.mvXAxis, label="Time", tag="x_axis")
                 dpg.add_plot_axis(dpg.mvYAxis, label="Value", tag="y_axis")
 
             with dpg.group(horizontal=True, height=30):
-                dpg.add_button(label="clear", callback=self.clear)
+                dpg.add_button(label="clear", callback=self.clear_time_series)
+                dpg.add_slider_int(label="Time Window (s)", default_value=self.time_window_s, tag="time_window_slider", callback=self.on_time_window_change)
+
+            dpg.set_axis_limits("y_axis", 0, 255)
 
         for key in self.receive_buffer.keys():
             if "sensor" in key:
@@ -81,28 +88,41 @@ class Visualizer:
                 dpg.add_line_series([], [], label=key, parent="posy_axis", tag=f"odometry_series_{key}")  # add a line series to the odometry plot
 
         self.draw_maze("labmaze.txt")
+        self.update_time_axis_limits()
 
-    def clear(self):
+    def on_time_window_change(self, sender):
+        """
+        Callback for when the time window slider is changed.
+        """
+        self.time_window_s = dpg.get_value(sender)
+        self.update_time_axis_limits()
+
+    def clear_odometry(self):
         # reset the receive buffer
         for key in self.odometry_data.keys():
             self.odometry_data[key].clear()
 
-        # reset the plotted data
-        self.update_plot(None)
+        self.update_visualizer(None)
 
-    def update_plot(self, data):
+    def clear_time_series(self):
+        # reset the data
+        for key in self.receive_buffer.keys():
+            if "sensor" in key:
+                self.receive_buffer[key].clear()
+
+        self.update_visualizer(None)
+
+    def update_visualizer(self, data):
         """
         Updates the data in the visualizer.
         """
 
         # update the time series plot
         if data is not None:
-
             self.transform_data(data)
 
         # update the odometry plot
         dpg.set_value("odometry_series_position_y", [list(self.odometry_data["position_x"]), list(self.odometry_data["position_y"])])
-
         dpg.set_value("odometry_series_sensor_left", [list(self.odometry_data["sensor_left_x"]), list(self.odometry_data["sensor_left_y"])])
         dpg.set_value("odometry_series_sensor_diag_left", [list(self.odometry_data["sensor_diag_left_x"]), list(self.odometry_data["sensor_diag_left_y"])])
         dpg.set_value("odometry_series_sensor_front", [list(self.odometry_data["sensor_front_x"]), list(self.odometry_data["sensor_front_y"])])
@@ -112,13 +132,9 @@ class Visualizer:
         # update the time series plot
         for key, data_points in self.receive_buffer.items():
             if "sensor" in key:
-                timestamps = list(data_points)
-                timestamps = [datetime.timestamp(timestamp) for timestamp, _ in timestamps]
-                values = list(data_points)
-                values = [value for _, value in values]
-                dpg.set_value(f"series_{key}", [timestamps, values])
-
-        # update the axis limits
+                timestamps, values = zip(*data_points)
+                seconds_ago = [timestamp - time.time() for timestamp in timestamps]
+                dpg.set_value(f"series_{key}", [seconds_ago, values])
 
     def draw_maze(self, path_to_maze):
         """
@@ -199,3 +215,10 @@ class Visualizer:
         # Calculate the position of the sensors on the mouse
         self.odometry_data["position_x"].append(pos_x)  # append the x position to the buffer
         self.odometry_data["position_y"].append(pos_y)  # append the y position to the buffer
+
+    def update_time_axis_limits(self):
+        """
+        Updates the axis limits of the time series plot.
+        """
+        dpg.set_axis_limits("x_axis", -self.time_window_s, 0)
+        # dpg.fit_axis_data("x_axis")
