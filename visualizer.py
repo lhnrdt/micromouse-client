@@ -50,7 +50,7 @@ class Visualizer:
             # create a theme for the plot
             with dpg.theme(tag="plot_theme"):
                 with dpg.theme_component(dpg.mvScatterSeries):
-                    dpg.add_theme_color(dpg.mvPlotCol_Line, (255, 255, 255, 127), category=dpg.mvThemeCat_Plots)
+                    dpg.add_theme_color(dpg.mvPlotCol_Line, (0, 255, 0, 127), category=dpg.mvThemeCat_Plots)
                     dpg.add_theme_style(dpg.mvPlotStyleVar_MarkerSize, 2, category=dpg.mvThemeCat_Plots)
 
             # creates odometry plot
