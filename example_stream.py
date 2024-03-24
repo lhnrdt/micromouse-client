@@ -8,7 +8,8 @@ import lorem
 
 SEND_INTERVAL_MS = 40
 
-ERROR_RATE = 0.01
+ERROR_RATE = 0.2
+MAZE_RATE = 0.01
 
 MAX_TURN_RATE_DEG_PER_SEC = 2 * Math.pi
 ESTIMATED_ANGLE_VARIANCE = 0.1
@@ -40,19 +41,19 @@ def send_frame():
     ser = serial.Serial('COM11', 9600)
     try:
         while True and ser.is_open:
-            frame = generate_packet()
+            # with a very low chance send 5 rows of lorem ipsum
+            if random.random() < MAZE_RATE:
+                frame = generate_ascii_packet()
+            else:
+                frame = generate_packet()
+
             # with a low chance only send a partial frame
             error = random.random() < ERROR_RATE
-            frame_to_send = frame[random.randint(0, 3):random.randint(0, 3)] if error else frame
+            frame_to_send = frame[random.randint(0, 3):random.randint(0, len(frame))] if error else frame
             ser.write(frame_to_send)
             print("TX: ", frame_to_send.hex(sep=' ', bytes_per_sep=1))
             time.sleep(SEND_INTERVAL_MS / 1000.0)
 
-            # with a very low chance send 5 rows of lorem ipsum
-            if random.random() < 0.01:
-                frame = generate_ascii_packet()
-                ser.write(frame)
-                print("TX: ", frame)
     except KeyboardInterrupt:
         ser.close()
 
@@ -105,12 +106,10 @@ def generate_packet():
 
 def generate_ascii_packet():
     # create a frame that contains a string with 7 rows of lorem ipsum
-    string = ""
-    for i in range(7):
-        string += lorem.sentence()
-        string += "\n"
+    with open("labmaze.txt", "r") as f:
+        labmaze = f.read()
 
-    frame = string.encode('ascii')
+    frame = labmaze.encode('ascii')
     frame = struct.pack('<H', len(frame)) + frame
     return bytes([SerialFrame.FRAME_MARKER, SerialFrame.ASCII_FRAME_MARKER]) + frame + bytes([~SerialFrame.FRAME_MARKER & 0xFF])
 
