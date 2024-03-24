@@ -4,6 +4,8 @@ from protocol import Protocol
 import struct
 from collections import deque
 from datetime import datetime
+from connection_menu import ConnectionMenu
+from terminal import Terminal
 
 import numpy as np
 
@@ -51,14 +53,6 @@ class MouseClient:
         Initializes the MouseClient class and creates the GUI.
         """
 
-        self.connection = SerialConnection()
-        self.available_ports = SerialConnection.get_available_ports()
-
-        self.connection.set_port(self.available_ports[0].device)
-        self.connection.set_baud_rate(57600)
-        self.connection.receive_callback = self.on_receive_data  # what to do when data is received
-        self.connection.receive_ascii_callback = self.on_receive_ascii_data  # what to do when ascii data is received
-
         self.receive_buffer = self.create_receive_buffer(SerialConnection.DATA_FORMAT)  # creates a dictionary of fixed size buffers for each variable
 
         # Create a buffer for odometry data
@@ -87,14 +81,19 @@ class MouseClient:
         }
 
         dpg.create_context()
-        dpg.create_viewport(title='Terminal', width=800, height=600)
+        dpg.create_viewport(title=f"{MouseClient.MOUSE_NAME} Client", width=800, height=600)
         dpg.setup_dearpygui()
 
         with dpg.value_registry():
             dpg.add_bool_value(tag="connected", default_value=False)
 
-        self.show_connection_menu()
-        self.show_terminal()
+        # setup connection menu
+        self.connection_menu = ConnectionMenu(dimensions=(MouseClient.WINDOW_SPLIT_MIDDLE, None))
+        self.connection_menu.connection.receive_callback = self.on_receive_data  # what to do when data is received
+        self.connection_menu.connection.receive_ascii_callback = self.on_receive_ascii_data  # what to do when ascii data is received
+
+        # setup terminal
+        self.terminal = Terminal(connection=self.connection_menu.connection, dimensions=(MouseClient.WINDOW_SPLIT_MIDDLE, MouseClient.WINDOW_HEIGHT - 240), pos=(0, 200))
         self.show_visualizer()
 
         # to keep track of the number of lines in the terminal
@@ -117,69 +116,6 @@ class MouseClient:
 
         # Create a dictionary with buffers of specified size for each key that store the last n received values
         return {key: deque(maxlen=MouseClient.MAX_BUFFER_SIZE) for key in keys}
-
-    def show_connection_menu(self):
-        """
-        Creates the connection menu in the GUI.
-        """
-
-        with dpg.window(label="Connection", width=MouseClient.WINDOW_SPLIT_MIDDLE, pos=(0, 0)):
-
-            dpg.add_text("To edit settings you must be disconnected.")
-
-            with dpg.group(horizontal=False):
-                dpg.add_combo(
-                    [port.device for port in self.available_ports],
-                    label="port",
-                    default_value=self.available_ports[0].device,
-                    callback=lambda sender: self.connection.set_port(dpg.get_value(sender)),
-                    tag="port_combo"
-                )
-                dpg.add_input_int(
-                    label="Baudrate",
-                    step=100,
-                    default_value=self.connection.get_baud_rate(),
-                    callback=lambda sender: self.connection.set_baud_rate(dpg.get_value(sender)),
-                    tag="baudrate_input",
-                )
-
-                dpg.add_combo(
-                    label="Data Bits",
-                    items=["5", "6", "7", "8"],
-                    default_value="8",
-                    callback=lambda sender: self.connection.set_bytesize(int(dpg.get_value(sender))),
-                    tag="databits_combo",
-
-                )
-
-                dpg.add_combo(
-                    label="Stop Bits",
-                    items=["1", "1.5", "2"],
-                    default_value="1",
-                    callback=lambda sender: self.connection.set_stopbits(float(dpg.get_value(sender))),
-                    tag="stopbits_combo",
-                )
-
-                dpg.add_combo(
-                    label="Parity",
-                    items=["None", "Even", "Odd", "Mark", "Space"],
-                    default_value="None",
-                    callback=lambda sender: self.connection.set_parity(dpg.get_value(sender)),
-                    tag="parity_combo",
-                )
-
-                dpg.add_button(label="Connect", callback=self.connection.open_connection, tag="connect_button")
-                dpg.add_button(label="Disconnect", callback=self.on_disconnect, tag="disconnect_button")
-
-            with dpg.group(horizontal=True):
-                dpg.add_text("Connection Status:")
-                dpg.add_text("Disconnected", tag="connection_status", color=(255, 0, 0, 255))
-
-    def on_disconnect(self):
-        """
-        Callback for when the disconnect button is pressed.
-        """
-        self.connection.close_connection()
 
     def show_visualizer(self):
         """
@@ -288,64 +224,6 @@ class MouseClient:
         #         values = [value for _, value in values]
         #         dpg.set_value(f"series_{key}", [timestamps, values])
 
-    def show_terminal(self):
-        """
-        Creates the terminal in the GUI.
-        """
-
-        # create a theme for the terminal
-        with dpg.theme(tag="terminal_theme"):
-            with dpg.theme_component(dpg.mvAll):
-                # remove spacing between widgets
-                dpg.add_theme_style(dpg.mvStyleVar_ItemSpacing, 0, 0, category=dpg.mvThemeCat_Core)
-                dpg.add_theme_style(dpg.mvStyleVar_FramePadding, 0, 0, category=dpg.mvThemeCat_Core)
-
-        # Create the main window with enough height to fit both child windows
-        with dpg.window(label="Terminal", pos=(0, 240), width=MouseClient.WINDOW_SPLIT_MIDDLE, height=MouseClient.WINDOW_HEIGHT - 240):
-
-            with dpg.group(horizontal=True):
-                dpg.add_input_text(
-                    hint="Enter command",
-                    tag="console_input_text",
-                    on_enter=True,
-                    callback=lambda sender: self.on_send_command(dpg.get_value(sender))
-                )
-                dpg.add_button(label="Send", callback=lambda: self.on_send_command(dpg.get_value("console_input_text")), tag="send_button")
-
-            with dpg.group(horizontal=True):
-                dpg.add_input_text(
-                    hint="Enter HEX command",
-                    tag="console_input_hex_text",
-                    on_enter=True,
-                    callback=lambda sender: self.on_send_hex_command(dpg.get_value(sender))
-                )
-                dpg.add_button(label="Send", callback=lambda: self.on_send_hex_command(dpg.get_value("console_input_hex_text")), tag="send_button_hex")
-
-            with dpg.group(horizontal=True):
-                dpg.add_button(label="clear", callback=self.clear_terminal)
-
-            dpg.add_separator()
-
-            with dpg.child_window(tag="terminal_output_window"):
-                dpg.add_text("Welcome to the terminal!", tag="terminal_output")
-            dpg.bind_item_theme("terminal_output_window", "terminal_theme")
-
-    def clear_terminal(self):
-        dpg.delete_item("terminal_output_window", children_only=True)
-
-    def on_send_command(self, command):
-        """
-        Sends the command to the serial port and displays it in the terminal.
-        """
-
-        # Echo the command to the terminal
-        with dpg.group(parent="terminal_output_window", horizontal=True):
-            dpg.add_text(">>", color=(99, 99, 99, 255))
-            dpg.add_text(command, color=(99, 99, 99, 255))
-
-        self.connection.send_command(command)
-        dpg.set_y_scroll("terminal_output_window", dpg.get_y_scroll_max("terminal_output_window") + 1000)
-
     def on_receive_data(self, data):
         """
         Callback for when data is received from the serial port.
@@ -358,22 +236,6 @@ class MouseClient:
                 self.receive_buffer[key].append((datetime.now(), value))
 
         self.update_plot_data(data)
-
-        # with dpg.group(parent="terminal_output_window", horizontal=True):
-        #     dpg.add_text(f"[{MouseClient.MOUSE_NAME} (Data)]:", color=(0, 255, 0, 255))  # add the mouse name to the terminal
-
-        #     # add the received data to the terminal
-        #     for variable in data:
-        #         dpg.add_text(str(variable))
-        #         self.terminal_buffer_size += 1
-
-        # if the terminal buffer size is greater than 1000, clear the terminal
-        # if self.terminal_buffer_size > 1000:
-        #     dpg.delete_item("terminal_output_window", children_only=True)
-        #     self.terminal_buffer_size = 0
-
-        # # scroll the terminal to the bottom
-        # dpg.set_y_scroll("terminal_output_window", dpg.get_y_scroll_max("terminal_output_window") + 1000)
 
     def on_receive_ascii_data(self, data):
         """

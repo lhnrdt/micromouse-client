@@ -1,7 +1,6 @@
 import serial
 import struct
 from serial.tools.list_ports import comports
-import dearpygui.dearpygui as dpg
 import threading
 from typing import Optional
 from serial.tools.list_ports_common import ListPortInfo
@@ -40,6 +39,7 @@ class SerialConnection:
         self.receive_data_thread: threading.Thread = None
         self.receive_callback = None
         self.receive_ascii_callback = None
+        self.on_connection_status_change = None
 
     def set_port(self, port: str) -> None:
         self.port = port
@@ -71,10 +71,10 @@ class SerialConnection:
             if self.ser:
                 self.is_open = True
                 self.receive_data_thread = threading.Thread(target=self.receive_data, daemon=True).start()
-                SerialConnection.update_connection_status(True, f"Connected to {self.port} at {self.baud_rate} baud.", (0, 255, 0, 255))
+                self.on_connection_status_change(True, f"Connected to {self.port} at {self.baud_rate} baud.", (0, 255, 0, 255))
         except serial.SerialException as e:
             print(f"Failed to open serial port: {e}")
-            SerialConnection.update_connection_status(False, f"Failed to open serial port: {e}", (255, 0, 0, 255))
+            self.on_connection_status_change(False, f"Failed to open serial port: {e}", (255, 0, 0, 255))
 
     def send_command(self, data: str) -> None:
         """
@@ -179,28 +179,13 @@ class SerialConnection:
             self.is_open = False
             self.ser.close()
             self.ser = None
-            SerialConnection.update_connection_status(False, "Disconnected", (255, 0, 0, 255))
+            self.on_connection_status_change(False, "Disconnected", (255, 0, 0, 255))
 
     def __del__(self) -> None:
         """
         Destructor for the SerialConnection class to ensure the connection is closed.
         """
         self.close_connection()
-
-    @staticmethod
-    def update_connection_status(connected: bool, status: str, color):
-        dpg.set_value("connection_status", status)
-        dpg.configure_item("connection_status", color=color)
-        dpg.set_value("connected", connected)
-        dpg.configure_item("port_combo", enabled=not connected)
-        dpg.configure_item("baudrate_input", enabled=not connected)
-        dpg.configure_item("databits_combo", enabled=not connected)
-        dpg.configure_item("stopbits_combo", enabled=not connected)
-        dpg.configure_item("parity_combo", enabled=not connected)
-        dpg.configure_item("connect_button", enabled=not connected)
-        dpg.configure_item("disconnect_button", enabled=connected)
-        dpg.configure_item("console_input_text", enabled=connected)
-        dpg.configure_item("send_button", enabled=connected)
 
     @staticmethod
     def get_available_ports():
