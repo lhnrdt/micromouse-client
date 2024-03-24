@@ -3,11 +3,13 @@ import numpy as np
 from collections import deque
 from mouse import Mouse
 from serial_frame import SerialFrame
+from datetime import datetime
 
 
 class Visualizer:
 
     MAX_BUFFER_SIZE = 10000
+    MAZE_CELL_SIZE_MM = 180  # size of each cell in the maze in cm
 
     def __init__(self, receive_buffer,  dimensions: tuple[int, int], pos=(0, 0)) -> None:
         self.pos = pos
@@ -52,12 +54,11 @@ class Visualizer:
                     dpg.add_theme_style(dpg.mvPlotStyleVar_MarkerSize, 2, category=dpg.mvThemeCat_Plots)
 
             # creates odometry plot
-            with dpg.plot(label="odometry", height=700, width=-1, anti_aliased=True, equal_aspects=True):
+            with dpg.plot(label="odometry", height=700, width=-1, anti_aliased=True, equal_aspects=True, tag="odometry_plot"):
                 dpg.add_plot_axis(dpg.mvXAxis, label="Position X", tag="posx_axis")
                 dpg.add_plot_axis(dpg.mvYAxis, label="Position Y", tag="posy_axis")
 
-            dpg.set_axis_limits("posx_axis", -1000, 1000)
-            dpg.set_axis_limits_auto("posx_axis")
+            # dpg.set_axis_limits("posx_axis", -1000, 1000)
 
             dpg.add_separator()
 
@@ -78,6 +79,8 @@ class Visualizer:
                 dpg.bind_item_theme(scatter_series, "plot_theme")  # apply the theme to the scatter series
             if "position_y" in key:
                 dpg.add_line_series([], [], label=key, parent="posy_axis", tag=f"odometry_series_{key}")  # add a line series to the odometry plot
+
+        self.draw_maze("labmaze.txt")
 
     def clear(self):
         # reset the receive buffer
@@ -106,14 +109,54 @@ class Visualizer:
         dpg.set_value("odometry_series_sensor_diag_right", [list(self.odometry_data["sensor_diag_right_x"]), list(self.odometry_data["sensor_diag_right_y"])])
         dpg.set_value("odometry_series_sensor_right", [list(self.odometry_data["sensor_right_x"]), list(self.odometry_data["sensor_right_y"])])
 
-        # # update the time series plot
-        # for key, data_points in self.receive_buffer.items():
-        #     if "sensor" in key:
-        #         timestamps = list(data_points)
-        #         timestamps = [datetime.timestamp(timestamp) for timestamp, _ in timestamps]
-        #         values = list(data_points)
-        #         values = [value for _, value in values]
-        #         dpg.set_value(f"series_{key}", [timestamps, values])
+        # update the time series plot
+        for key, data_points in self.receive_buffer.items():
+            if "sensor" in key:
+                timestamps = list(data_points)
+                timestamps = [datetime.timestamp(timestamp) for timestamp, _ in timestamps]
+                values = list(data_points)
+                values = [value for _, value in values]
+                dpg.set_value(f"series_{key}", [timestamps, values])
+
+        # update the axis limits
+
+    def draw_maze(self, path_to_maze):
+        """
+        Draws the maze on the visualizer.
+
+        Example maze:
+        o---o---o---o---o---o---o
+        |           |       |   |
+        o   o---o---o   o   o   o
+        |               |   |   |
+        o   o---o---o   o   o   o
+        |       |       |   |   |
+        o   o---o   o   o   o   o
+        |       |       |   |   |
+        o   o---o---o   o---o   o
+        |               |       |
+        o   o   o---o---o   o   o
+        |   |               |   |
+        o---o---o---o---o---o---o
+
+        """
+
+        with open(path_to_maze, "r") as file:
+            maze = file.readlines()[::-1]
+            for y, row in enumerate(maze):
+
+                # if its a horizontal row
+                if y % 2 == 0:
+                    horizontal_walls = ['---' in segment for segment in row.split('o')[1:-1]]
+                    for x, wall in enumerate(horizontal_walls):
+                        if wall:  # if there is a wall
+                            dpg.draw_line((x * Visualizer.MAZE_CELL_SIZE_MM, y * Visualizer.MAZE_CELL_SIZE_MM / 2),
+                                          ((x + 1) * Visualizer.MAZE_CELL_SIZE_MM, y * Visualizer.MAZE_CELL_SIZE_MM / 2), thickness=2, parent="odometry_plot")
+                else:
+                    for x, char in enumerate(row):
+                        if '|' in char:  # if there is a wall
+                            dpg.draw_line((x * Visualizer.MAZE_CELL_SIZE_MM / 4, (y-1) * Visualizer.MAZE_CELL_SIZE_MM / 2),
+                                          (x * Visualizer.MAZE_CELL_SIZE_MM / 4, (y-1) * Visualizer.MAZE_CELL_SIZE_MM / 2 + Visualizer.MAZE_CELL_SIZE_MM), thickness=2, parent="odometry_plot")
 
     def transform_data(self, data):
         """
