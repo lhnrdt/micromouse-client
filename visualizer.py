@@ -36,15 +36,6 @@ class Visualizer:
             "sensor_right_y": deque(maxlen=Visualizer.MAX_BUFFER_SIZE),
         }
 
-        self.time_series_data = {
-            "timestamps": deque(maxlen=Visualizer.MAX_BUFFER_SIZE),
-            "sensor_left": deque(maxlen=Visualizer.MAX_BUFFER_SIZE),
-            "sensor_diag_left": deque(maxlen=Visualizer.MAX_BUFFER_SIZE),
-            "sensor_front": deque(maxlen=Visualizer.MAX_BUFFER_SIZE),
-            "sensor_diag_right": deque(maxlen=Visualizer.MAX_BUFFER_SIZE),
-            "sensor_right": deque(maxlen=Visualizer.MAX_BUFFER_SIZE),
-        }
-
     def show(self):
         """
         Creates the visualizer in the GUI.
