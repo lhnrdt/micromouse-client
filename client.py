@@ -18,7 +18,7 @@ class MouseClient:
 
     WINDOW_SPLIT_MIDDLE = 800
     WINDOW_WIDTH = 1920
-    WINDOW_HEIGHT = 1040
+    WINDOW_HEIGHT = 1000
 
     MAX_BUFFER_SIZE = 5000
 
@@ -42,7 +42,7 @@ class MouseClient:
         self.connection_menu.connection.receive_ascii_callback = self.on_receive_ascii_data  # what to do when ascii data is received
 
         # setup terminal
-        self.terminal = Terminal(connection=self.connection_menu.connection, dimensions=(MouseClient.WINDOW_SPLIT_MIDDLE, MouseClient.WINDOW_HEIGHT - 240), pos=(0, 200))
+        self.terminal = Terminal(connection=self.connection_menu.connection, dimensions=(MouseClient.WINDOW_SPLIT_MIDDLE, MouseClient.WINDOW_HEIGHT - 185), pos=(0, 185))
 
         # setup visualizer
         self.visualizer = Visualizer(receive_buffer=self.receive_buffer, dimensions=(MouseClient.WINDOW_WIDTH -

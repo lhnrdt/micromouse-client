@@ -4,7 +4,7 @@ import random
 import struct
 from serial_frame import SerialFrame
 import math as Math
-
+import lorem
 
 SEND_INTERVAL_MS = 40
 
@@ -44,6 +44,12 @@ def send_frame():
             ser.write(frame_to_send)
             print("TX: ", frame_to_send.hex(sep=' ', bytes_per_sep=1))
             time.sleep(SEND_INTERVAL_MS / 1000.0)
+
+            # with a very low chance send 5 rows of lorem ipsum
+            if random.random() < 0.01:
+                frame = generate_ascii_packet()
+                ser.write(frame)
+                print("TX: ", frame)
     except KeyboardInterrupt:
         ser.close()
 
@@ -58,9 +64,9 @@ def generate_packet():
     position_y += SPEED * Math.sin(angle_theta) * (SEND_INTERVAL_MS / 1000.0)
 
     sensor_left += random.uniform(-MAX_SENSOR_CHANGE_MM_PER_SEC, MAX_SENSOR_CHANGE_MM_PER_SEC) * (SEND_INTERVAL_MS / 1000.0) + random.uniform(-SENSOR_VARIANCE_MM, SENSOR_VARIANCE_MM)
-    sensor_diag_left += random.uniform(-MAX_SENSOR_CHANGE_MM_PER_SEC, MAX_SENSOR_CHANGE_MM_PER_SEC) * (SEND_INTERVAL_MS / 1000.0) + random.uniform(-SENSOR_VARIANCE_MM, SENSOR_VARIANCE_MM) 
+    sensor_diag_left += random.uniform(-MAX_SENSOR_CHANGE_MM_PER_SEC, MAX_SENSOR_CHANGE_MM_PER_SEC) * (SEND_INTERVAL_MS / 1000.0) + random.uniform(-SENSOR_VARIANCE_MM, SENSOR_VARIANCE_MM)
     sensor_front += random.uniform(-MAX_SENSOR_CHANGE_MM_PER_SEC, MAX_SENSOR_CHANGE_MM_PER_SEC) * (SEND_INTERVAL_MS / 1000.0) + random.uniform(-SENSOR_VARIANCE_MM, SENSOR_VARIANCE_MM)
-    sensor_diag_right += random.uniform(-MAX_SENSOR_CHANGE_MM_PER_SEC, MAX_SENSOR_CHANGE_MM_PER_SEC) * (SEND_INTERVAL_MS / 1000.0) + random.uniform(-SENSOR_VARIANCE_MM, SENSOR_VARIANCE_MM)    
+    sensor_diag_right += random.uniform(-MAX_SENSOR_CHANGE_MM_PER_SEC, MAX_SENSOR_CHANGE_MM_PER_SEC) * (SEND_INTERVAL_MS / 1000.0) + random.uniform(-SENSOR_VARIANCE_MM, SENSOR_VARIANCE_MM)
     sensor_right += random.uniform(-MAX_SENSOR_CHANGE_MM_PER_SEC, MAX_SENSOR_CHANGE_MM_PER_SEC) * (SEND_INTERVAL_MS / 1000.0) + random.uniform(-SENSOR_VARIANCE_MM, SENSOR_VARIANCE_MM)
 
     angle_theta = angle_theta % (Math.pi*2)
@@ -89,6 +95,18 @@ def generate_packet():
 
     # construct: start byte, type byte, frame, end byte
     return bytes([SerialFrame.FRAME_MARKER, SerialFrame.VIS_FRAME_MARKER]) + frame + bytes([~SerialFrame.FRAME_MARKER & 0xFF])
+
+
+def generate_ascii_packet():
+    # create a frame that contains a string with 7 rows of lorem ipsum
+    string = ""
+    for i in range(7):
+        string += lorem.sentence()
+        string += "\n"
+
+    frame = string.encode('ascii')
+    frame = struct.pack('<H', len(frame)) + frame
+    return bytes([SerialFrame.FRAME_MARKER, SerialFrame.ASCII_FRAME_MARKER]) + frame + bytes([~SerialFrame.FRAME_MARKER & 0xFF])
 
 
 if __name__ == "__main__":
