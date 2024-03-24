@@ -13,8 +13,9 @@ class SerialConnection:
     A class to represent a serial connection to the mouse.
     """
 
-    START_OF_VIS_FRAME = 0x03
-    START_OF_ASCII_FRAME = 0xE0
+    FRAME_MARKER = 0x03
+    VIS_FRAME_MARKER = 0x4C
+    ASCII_FRAME_MARKER = 0xF4
 
     DATA_FORMAT = '<fffBBBBBBf'
     # create an enum for
@@ -75,14 +76,15 @@ class SerialConnection:
             print(f"Failed to open serial port: {e}")
             SerialConnection.update_connection_status(False, f"Failed to open serial port: {e}", (255, 0, 0, 255))
 
-    def send_data(self, data: list[bytes]) -> None:
+    def send_command(self, data: str) -> None:
         """
         Sends data to the serial port.
         :param data: The data to send.
         """
+        data += '\n'  # Add newline character to the end of the data
 
         if self.ser:
-            self.ser.write(b''.join(data))
+            self.ser.write(data.encode('ascii'))
 
     def receive_data(self):
         """
@@ -97,15 +99,20 @@ class SerialConnection:
             if not start_byte:
                 continue  # Timeout or other error
 
-            if start_byte[0] == SerialConnection.START_OF_VIS_FRAME:
-                if self.process_visualizer_frame():
-                    # If we successfully processed a frame, continue to the next iteration
-                    continue
+            if start_byte[0] == SerialConnection.FRAME_MARKER:
 
-            if start_byte[0] == SerialConnection.START_OF_ASCII_FRAME:
-                if self.process_ascii_frame():
-                    # If we successfully processed a frame, continue to the next iteration
-                    continue
+                # next byte should be the type of frame
+                topic_byte = self.ser.read(1)
+
+                if topic_byte[0] == SerialConnection.VIS_FRAME_MARKER:
+                    if self.process_visualizer_frame():
+                        # If we successfully processed a frame, continue to the next iteration
+                        continue
+
+                if topic_byte[0] == SerialConnection.ASCII_FRAME_MARKER:
+                    if self.process_ascii_frame():
+                        # If we successfully processed a frame, continue to the next iteration
+                        continue
 
     def process_visualizer_frame(self):
 
@@ -118,7 +125,7 @@ class SerialConnection:
         end_byte = frame[-1]
 
         # Validate end byte (one's complement of start byte)
-        if end_byte == (~SerialConnection.START_OF_VIS_FRAME & 0xFF):
+        if end_byte == (~SerialConnection.FRAME_MARKER & 0xFF):
             try:
                 if self.receive_callback:
                     unpacked_data = struct.unpack(SerialConnection.DATA_FORMAT, data)
@@ -148,7 +155,7 @@ class SerialConnection:
         print(data)
         end_byte = frame[-1]
         # Validate end byte (one's complement of start byte)
-        if end_byte == (~SerialConnection.START_OF_ASCII_FRAME & 0xFF):
+        if end_byte == (~SerialConnection.FRAME_MARKER & 0xFF):
             try:
                 if self.receive_callback:
                     self.receive_ascii_callback(data.decode('ascii', errors='ignore'))

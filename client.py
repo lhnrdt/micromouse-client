@@ -340,39 +340,10 @@ class MouseClient:
 
         # Echo the command to the terminal
         with dpg.group(parent="terminal_output_window", horizontal=True):
-            dpg.add_text(">>")
-            dpg.add_text(command)
+            dpg.add_text(">>", color=(99, 99, 99, 255))
+            dpg.add_text(command, color=(99, 99, 99, 255))
 
-        # try to interpret the command and send it
-        try:
-            if command != "help":
-                # construct bytes from the command
-                command_bytes: list[bytes] = Protocol.interpret_command(command)
-
-                # send the bytes to the serial port
-                self.connection.send_data(command_bytes)
-
-                # echo the sent bytes to the terminal
-                hex_str = " ".join([f'0x{byte.hex()}' for byte in command_bytes])
-                dpg.add_text(f">> {hex_str}", color=(99, 99, 99, 255), parent="terminal_output_window")
-            else:
-
-                # if the command is "help", display the available commands
-                dpg.add_text("Commands:", parent="terminal_output_window")
-                for command in Protocol.COMMANDS:
-                    dpg.add_text(command, parent="terminal_output_window")
-
-                # display the available payloads
-                dpg.add_text("Payloads:", parent="terminal_output_window")
-                for payload in Protocol.PAYLOADS:
-                    dpg.add_text(payload, parent="terminal_output_window")
-
-        except KeyError:
-            print("Failed to interpret command")
-            dpg.add_text(f"Failed to interpret command: {command}", parent="terminal_output_window", color=(255, 0, 0, 255))
-        except ValueError as e:
-            dpg.add_text(f"Failed to send command: {e}", parent="terminal_output_window", color=(255, 0, 0, 255))
-            print(f"Failed to send command: {e}")
+        self.connection.send_command(command)
         dpg.set_y_scroll("terminal_output_window", dpg.get_y_scroll_max("terminal_output_window") + 1000)
 
     def on_receive_data(self, data):
@@ -409,13 +380,13 @@ class MouseClient:
         Callback for when ascii data is received from the serial port.
         """
 
-        if data == '\x7F':
+        if data == '\x7e':
             # if the received data is a DELETE clear the terminal
             self.clear_terminal()
             print("Mouse reset detected, clearing terminal")
             return
-        
-        if data == '\x8B':
+
+        if data == '\x7f':
             # if the received data is an ESCAPE clear the visualizer
             self.clear_visualizer()
             print("Mouse reset detected, clearing visualizer")
@@ -434,7 +405,7 @@ class MouseClient:
             command_bytes = Protocol.interpret_hex_command(command)
 
             # send the bytes to the serial port
-            self.connection.send_data(command_bytes)
+            self.connection.send_command(command_bytes)
 
             # echo the sent bytes to the terminal
             hex_str = " ".join([f'0x{byte.hex()}' for byte in command_bytes])
