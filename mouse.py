@@ -3,7 +3,7 @@ import numpy as np
 
 class Mouse:
 
-    MAX_SENSOR_DISTANCE_MM = 150
+    MAX_SENSOR_DISTANCE_MM = 70
 
     # Transformation matrices for the sensors
     TRANSFORM_MOUSE_SENSOR_LEFT = np.array([[0, -1, 37],

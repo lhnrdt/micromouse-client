@@ -13,13 +13,15 @@ class SerialFrame():
         'position_x': 'f',
         'position_y': 'f',
         'angle_theta': 'f',
+        'motor_left_rpm': 'f',
+        'motor_right_rpm': 'f',
+        'motor_left_set_rpm': 'f',
+        'motor_right_set_rpm': 'f',
         'sensor_left': 'B',
         'sensor_diag_left': 'B',
         'sensor_front': 'B',
         'sensor_diag_right': 'B',
         'sensor_right': 'B',
-        'direction': 'B',
-        'estimated_angle': 'f'
     }
 
     FRAME_STRUCTURE = '<' + ''.join(DATA_FORMATS.values())

@@ -84,6 +84,7 @@ class SerialConnection:
         while True:
             # Read the start of frame byte
             start_byte = self.ser.read(1)
+            print(start_byte.hex(), sep=None, end=" ")
 
             if not start_byte:
                 continue  # Timeout or other error
@@ -92,6 +93,8 @@ class SerialConnection:
 
                 # next byte should be the type of frame
                 topic_byte = self.ser.read(1)
+
+                print(topic_byte.hex(), sep=None, end=" ")
 
                 if topic_byte[0] == SerialFrame.VIS_FRAME_MARKER:
                     if self.process_visualizer_frame():
@@ -107,6 +110,7 @@ class SerialConnection:
 
         # Attempt to read the rest of the frame
         frame = self.ser.read(SerialFrame.FRAME_SIZE - 1)
+        print(frame.hex(), sep=" ")
         if len(frame) != SerialFrame.FRAME_SIZE - 1:
             return False  # Not enough bytes for a full frame, try to resynchronize
 
@@ -126,22 +130,21 @@ class SerialConnection:
         return False
 
     def process_ascii_frame(self):
-        print("Received ASCII frame.")
 
         # Next byte is supposed to be the length of the ASCII string
         size = self.ser.read(2)
-
+        print(size.hex(), sep=" ", end=" ")
         if not size:
             return False  # Timeout or other error
 
         size = int.from_bytes(size, 'little')
         frame = self.ser.read(size + 1)
+        print(frame.hex(), sep=" ")
 
         if len(frame) != size + 1:
             return False  # Not enough bytes for a full frame, try to resynchronize
 
         data = frame[:-1]  # Extract data bytes
-        print(data)
         end_byte = frame[-1]
         # Validate end byte (one's complement of start byte)
         if end_byte == (~SerialFrame.FRAME_MARKER & 0xFF):

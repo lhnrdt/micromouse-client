@@ -35,6 +35,30 @@ commands = {
             }
         ]
     },
+    "testrpm": {
+        "description": "Start RPM Controller test.",
+        "args": [
+            {
+                "name": "rpm",
+                "type": "float",
+                "optional": False,
+                "range": (0.0, 150.0),
+                "default": 80.0
+            }
+        ]
+    },
+    "settestrpm": {
+        "description": "Set the RPM for the RPM Controller test.",
+        "args": [
+            {
+                "name": "rpm",
+                "type": "float",
+                "optional": False,
+                "range": (0.0, 150.0),
+                "default": 80.0
+            }
+        ]
+    },
     "led": {
         "description": "Toggle different LEDs on the mouse.",
         "args": [

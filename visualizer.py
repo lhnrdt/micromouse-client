@@ -16,8 +16,8 @@ class Visualizer:
         self.pos = pos
         self.dimensions = dimensions
         self.receive_buffer = receive_buffer
-        self.time_window_s = 10
-        self.show_live_data = True
+        self.time_window_sensors_s = 10
+        self.time_window_motors_s = 5
         self.show()
 
         # Create a buffer for odometry data
@@ -45,7 +45,7 @@ class Visualizer:
             with dpg.theme(tag="plot_theme"):
                 with dpg.theme_component(dpg.mvScatterSeries):
                     # dpg.add_theme_color(dpg.mvPlotCol_Line, (0, 255, 0, 127), category=dpg.mvThemeCat_Plots)
-                    dpg.add_theme_style(dpg.mvPlotStyleVar_MarkerSize, 1, category=dpg.mvThemeCat_Plots)
+                    dpg.add_theme_style(dpg.mvPlotStyleVar_MarkerSize, 2, category=dpg.mvThemeCat_Plots)
 
             # creates odometry plot
             with dpg.plot(label="odometry", height=600, width=-1, anti_aliased=True, equal_aspects=True, tag="odometry_plot"):
@@ -65,28 +65,51 @@ class Visualizer:
                 dpg.add_plot_axis(dpg.mvYAxis, label="Value", tag="y_axis")
 
             with dpg.group(horizontal=True, height=30):
-                dpg.add_button(label="clear", callback=self.clear_time_series)
-                dpg.add_slider_int(label="Time Window (s)", default_value=self.time_window_s, tag="time_window_slider", callback=self.on_time_window_change)
+                dpg.add_slider_int(label="Time Window (s)", default_value=self.time_window_sensors_s, tag="sensor_time_window_slider",
+                                   callback=self.on_sensor_time_window_change, min_value=1, max_value=60)
 
             dpg.set_axis_limits("y_axis", 0, 255)
+
+            with dpg.plot(label="Motors", height=260, width=-1, anti_aliased=True):
+                dpg.add_plot_legend()
+
+                dpg.add_plot_axis(dpg.mvXAxis, label="Time", tag="x_axis_motors")
+                dpg.add_plot_axis(dpg.mvYAxis, label="RPM", tag="y_axis_motors")
+
+            dpg.set_axis_limits("y_axis_motors", -150, 150)
+
+            with dpg.group(horizontal=True, height=30):
+                dpg.add_slider_int(label="Time Window (s)", default_value=self.time_window_sensors_s, tag="motor_time_window_slider",
+                                   callback=self.on_motor_time_window_change, min_value=1, max_value=60)
+                dpg.add_button(label="clear", callback=self.clear_time_series)
 
         for key in self.receive_buffer.keys():
             if "sensor" in key:
                 dpg.add_line_series([], [], label=key, parent="y_axis", tag=f"series_{key}")  # add a line series to the time series plot
                 scatter_series = dpg.add_scatter_series([], [], label=key, parent="posy_axis", tag=f"odometry_series_{key}")  # add a scatter series to the odometry plot
                 dpg.bind_item_theme(scatter_series, "plot_theme")  # apply the theme to the scatter series
+            if "motor" in key:
+                dpg.add_line_series([], [], label=key, parent="y_axis_motors", tag=f"series_{key}")
             if "position_y" in key:
                 dpg.add_line_series([], [], label=key, parent="posy_axis", tag=f"odometry_series_{key}")  # add a line series to the odometry plot
 
         self.draw_maze("labmaze.txt")
-        self.update_time_axis_limits()
+        self.update_sensor_time_axis_limits()
+        self.update_motor_time_axis_limits()
 
-    def on_time_window_change(self, sender):
+    def on_sensor_time_window_change(self, sender):
         """
         Callback for when the time window slider is changed.
         """
-        self.time_window_s = dpg.get_value(sender)
-        self.update_time_axis_limits()
+        self.time_window_sensors_s = dpg.get_value(sender)
+        self.update_sensor_time_axis_limits()
+
+    def on_motor_time_window_change(self, sender):
+        """
+        Callback for when the time window slider is changed.
+        """
+        self.time_window_motors_s = dpg.get_value(sender)
+        self.update_motor_time_axis_limits()
 
     def clear_odometry(self):
         # reset the receive buffer
@@ -126,6 +149,10 @@ class Visualizer:
                 timestamps, values = zip(*data_points)
                 seconds_ago = [timestamp - time.time() for timestamp in timestamps]
                 dpg.set_value(f"series_{key}", [seconds_ago, values])
+            if "motor" in key:
+                timestamps, values = zip(*data_points)
+                seconds_ago = [timestamp - time.time() for timestamp in timestamps]
+                dpg.set_value(f"series_{key}", [seconds_ago, values])
 
     def draw_maze(self, path_to_maze):
         """
@@ -157,13 +184,15 @@ class Visualizer:
                     horizontal_walls = ['---' in segment for segment in row.split('o')[1:-1]]
                     for x, wall in enumerate(horizontal_walls):
                         if wall:  # if there is a wall
-                            dpg.draw_line((x * Visualizer.MAZE_CELL_SIZE_MM, y * Visualizer.MAZE_CELL_SIZE_MM / 2),
-                                          ((x + 1) * Visualizer.MAZE_CELL_SIZE_MM, y * Visualizer.MAZE_CELL_SIZE_MM / 2), thickness=2, parent="odometry_plot")
+                            dpg.draw_line((x * Visualizer.MAZE_CELL_SIZE_MM - Visualizer.MAZE_CELL_SIZE_MM / 2, y * Visualizer.MAZE_CELL_SIZE_MM / 2 - Visualizer.MAZE_CELL_SIZE_MM / 2),
+                                          ((x + 1) * Visualizer.MAZE_CELL_SIZE_MM - Visualizer.MAZE_CELL_SIZE_MM / 2, y * Visualizer.MAZE_CELL_SIZE_MM / 2 - Visualizer.MAZE_CELL_SIZE_MM / 2),
+                                          thickness=2, parent="odometry_plot")
                 else:
                     for x, char in enumerate(row):
                         if '|' in char:  # if there is a wall
-                            dpg.draw_line((x * Visualizer.MAZE_CELL_SIZE_MM / 4, (y-1) * Visualizer.MAZE_CELL_SIZE_MM / 2),
-                                          (x * Visualizer.MAZE_CELL_SIZE_MM / 4, (y-1) * Visualizer.MAZE_CELL_SIZE_MM / 2 + Visualizer.MAZE_CELL_SIZE_MM), thickness=2, parent="odometry_plot")
+                            dpg.draw_line((x * Visualizer.MAZE_CELL_SIZE_MM / 4 - Visualizer.MAZE_CELL_SIZE_MM / 2, (y-1) * Visualizer.MAZE_CELL_SIZE_MM / 2 - Visualizer.MAZE_CELL_SIZE_MM / 2),
+                                          (x * Visualizer.MAZE_CELL_SIZE_MM / 4 - Visualizer.MAZE_CELL_SIZE_MM / 2, (y-1) * Visualizer.MAZE_CELL_SIZE_MM / 2 + Visualizer.MAZE_CELL_SIZE_MM / 2),
+                                          thickness=2, parent="odometry_plot")
 
     def transform_data(self, data):
         """
@@ -183,7 +212,7 @@ class Visualizer:
         # update the sensor data
         for i, sensor_transform in enumerate(Mouse.TRANSFORM_MOUSE_SENSORS):
 
-            distance = data[i + 3]  # get the distance measured by the sensor
+            distance = data[SerialFrame.DATA_NAMES_ENUM[sensor_keys[i]].value - 1]  # get the distance of the sensor
 
             # if the distance is greater than the maximum sensor distance, don't draw it
             if distance >= Mouse.MAX_SENSOR_DISTANCE_MM:
@@ -207,9 +236,14 @@ class Visualizer:
         self.odometry_data["position_x"].append(pos_x)  # append the x position to the buffer
         self.odometry_data["position_y"].append(pos_y)  # append the y position to the buffer
 
-    def update_time_axis_limits(self):
+    def update_sensor_time_axis_limits(self):
         """
         Updates the axis limits of the time series plot.
         """
-        dpg.set_axis_limits("x_axis", -self.time_window_s, 0)
-        # dpg.fit_axis_data("x_axis")
+        dpg.set_axis_limits("x_axis", -self.time_window_sensors_s, 0)
+
+    def update_motor_time_axis_limits(self):
+        """
+        Updates the axis limits of the time series plot.
+        """
+        dpg.set_axis_limits("x_axis_motors", -self.time_window_motors_s, 0)

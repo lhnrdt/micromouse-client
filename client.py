@@ -80,6 +80,9 @@ class MouseClient:
             if "sensor" in key:
                 self.receive_buffer[key].append((time.time(), value))
 
+            if "motor" in key:
+                self.receive_buffer[key].append((time.time(), value))
+
         self.visualizer.update_visualizer(data)
 
     def on_receive_ascii_data(self, data):
