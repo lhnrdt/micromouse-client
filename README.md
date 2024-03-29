@@ -38,9 +38,9 @@ $ python client.py
 
 ## Connection to the device
 
-In general the client can accept a a connection to any serial device.
+In general the client can accept a a connection to any serial device to send and receive data.
 
-To send and receive data. To get wireless communication over BLE the easiest way is to emulate a virtual serial port for a BLE device using a script like [ble-serial](https://github.com/Jakeler/ble-serial) by Jakeler. Our bluetooth module provides a [read and a write characteristic for UART transmission](https://developerhelp.microchip.com/xwiki/bin/view/applications/ble/android-development-for-bm70rn4870/transparent-uart-service-for-bm70rn4870/). Using the ble-serial script you can start a service to forward the BLE data to a virtual serial port using the following command (Adjust the uuids and MAC-address according to your BLE device).
+To get wireless communication over BLE the easiest way is to emulate a virtual serial port for a BLE device using a script like [ble-serial](https://github.com/Jakeler/ble-serial) by Jakeler. Our bluetooth module provides a [read and a write characteristic for UART transmission](https://developerhelp.microchip.com/xwiki/bin/view/applications/ble/android-development-for-bm70rn4870/transparent-uart-service-for-bm70rn4870/). Using the ble-serial script you can start a service to forward the BLE data to a virtual serial port using the following command (Adjust the uuids and MAC-address according to your BLE device).
 
 Additional setup for the virtual serial port may be required. For more details see ble-serial's documentation. When using a virtual serial port, the connection settings (BAUD, ...) don't matter, as the BLE device is not a real serial device.
 
