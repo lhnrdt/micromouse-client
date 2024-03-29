@@ -2,12 +2,48 @@
 
 This client enables communication with a micromouse robot and visualizes incoming data.
 
+## Installation / Setup
+Navigate to the directory where you want to install the client and clone the repository:
+```bash
+$ git clone https://gitlab.lrz.de/micromouse-lab-ws23/micromouse-client
+```
+
+Create a python virtual environment (for example using venv):
+```bash
+$ python -m venv .mmclient
+```
+
+Activate the environment:
+```bash
+$ source .mmclient/bin/activate
+
+# or on Windows
+$ .\.mmclient\Scripts\activate.bat
+```
+
+Install the required packages:
+```bash
+$ pip install -r requirements.txt
+```
+
+## Usage
+Run the client:
+```bash
+$ python client.py
+```
+
+
+
 ## Connection to the device
 
-In general the client can accept a a connection to any serial device. To send and receive data. To get wireless communication over BLE the easiest way is to emulate a virtual serial port for a BLE device using a script like [ble-serial](https://github.com/Jakeler/ble-serial) by Jakeler. Our bluetooth module provides a read and a write characteristic for UART transmission. Using the ble-serial script you can start a service to forward the BLE data to a virtual serial port using the following command. (Adjust the uuids and MAC-adress according to your BLE device). For more details see ble-serial's documentation.
+In general the client can accept a a connection to any serial device.
+
+To send and receive data. To get wireless communication over BLE the easiest way is to emulate a virtual serial port for a BLE device using a script like [ble-serial](https://github.com/Jakeler/ble-serial) by Jakeler. Our bluetooth module provides a [read and a write characteristic for UART transmission](https://developerhelp.microchip.com/xwiki/bin/view/applications/ble/android-development-for-bm70rn4870/transparent-uart-service-for-bm70rn4870/). Using the ble-serial script you can start a service to forward the BLE data to a virtual serial port using the following command (Adjust the uuids and MAC-address according to your BLE device).
+
+Additional setup for the virtual serial port may be required. For more details see ble-serial's documentation. When using a virtual serial port, the connection settings (BAUD, ...) don't matter, as the BLE device is not a real serial device.
 
 ```bash
-ble-serial -d 40:84:32:50:91:0F -r 49535343-1e4d-4bd9-ba61-23c647249616 -w 49535343-8841-43f4-a8d4-ecbe34729bb3
+ble-serial -d <your devices MAC> -r 49535343-1e4d-4bd9-ba61-23c647249616 -w 49535343-8841-43f4-a8d4-ecbe34729bb3
 ````
 
 ## Serial protocol used
@@ -27,10 +63,10 @@ The bytes that follow this sequence are the data as well es the `<EoT>` byte. Fo
 ### Examples of valid packets
 
 
-| Type | `<SoT>` | `<topic>` | `<length ...>` | `<data ...>` | `<EoT>` |
-| --- | --- | --- | --- | --- |--- |
-| ASCII | 0x03 | 0xF4 | 0x0007 | 'Hello\n\0' | 0xFC |
-| Visualizer | 0x03 | 0x4C | - | 0x010203¹ | 0xFC |
+| Type       | `<SoT>` | `<topic>` | `<length ...>` | `<data ...>` | `<EoT>` |
+| ---------- | ------- | --------- | -------------- | ------------ | ------- |
+| ASCII      | 0x03    | 0xF4      | 0x0007         | 'Hello\n\0'  | 0xFC    |
+| Visualizer | 0x03    | 0x4C      | -              | 0x010203¹    | 0xFC    |
 
 ¹For this example the DATA_FORMATS variable would be defined as something like the following to be interpreted correctly:
 
