@@ -138,6 +138,8 @@ class SerialConnection:
             return False  # Timeout or other error
 
         size = int.from_bytes(size, 'little')
+        if size > 1024:
+            return False  # Invalid size
         frame = self.ser.read(size + 1)
         print(frame.hex(), sep=" ")
 

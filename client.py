@@ -6,6 +6,7 @@ from connection_menu import ConnectionMenu
 from terminal import Terminal
 from visualizer import Visualizer
 from serial_frame import SerialFrame
+from timer import Timer
 
 
 class MouseClient:
@@ -15,6 +16,11 @@ class MouseClient:
     """
 
     MOUSE_NAME = "TurboRodent"
+    MAZE_CELL_SIZE = 180
+
+    # define goal region rectangle
+    GOAL_CELL_INDEX1 = (2, 2)
+    GOAL_CELL_INDEX2 = (3, 3)
 
     WINDOW_SPLIT_MIDDLE = 800
     WINDOW_WIDTH = 1920
@@ -46,7 +52,9 @@ class MouseClient:
 
         # setup visualizer
         self.visualizer = Visualizer(receive_buffer=self.receive_buffer, dimensions=(MouseClient.WINDOW_WIDTH -
-                                     MouseClient.WINDOW_SPLIT_MIDDLE, MouseClient.WINDOW_HEIGHT), pos=(MouseClient.WINDOW_SPLIT_MIDDLE, 0))
+                                     MouseClient.WINDOW_SPLIT_MIDDLE - 120, MouseClient.WINDOW_HEIGHT), pos=(MouseClient.WINDOW_SPLIT_MIDDLE + 120, 0))
+
+        self.timer = Timer(pos=(MouseClient.WINDOW_SPLIT_MIDDLE, 0))
 
         # to keep track of the number of lines in the terminal
         self.terminal_buffer_size = 0
@@ -83,7 +91,29 @@ class MouseClient:
             if "motor" in key:
                 self.receive_buffer[key].append((time.time(), value))
 
+        pos = (data[SerialFrame.DATA_NAMES_ENUM.position_x.value - 1] + MouseClient.MAZE_CELL_SIZE / 2,
+               data[SerialFrame.DATA_NAMES_ENUM.position_y.value - 1] + MouseClient.MAZE_CELL_SIZE / 2)
+
+        print(pos)
+        # start the timer if not already running and position is outsite of start cell
+        if not self.timer.running and self.outside_of_start(pos) and not self.in_goal(pos):
+            self.timer.reset()
+            self.timer.start()
+
+        # stop the timer if the mouse reaches the goal region
+            # goal region is defined by the two cells (2, 2) and (3, 3)
+        if self.timer.running and self.in_goal(pos):
+            self.timer.stop()
+
         self.visualizer.update_visualizer(data)
+
+    def in_goal(self, pos):
+        return (MouseClient.GOAL_CELL_INDEX1[0] * MouseClient.MAZE_CELL_SIZE < pos[0] < (MouseClient.GOAL_CELL_INDEX2[0] + 1) * MouseClient.MAZE_CELL_SIZE
+                and MouseClient.GOAL_CELL_INDEX1[1] * MouseClient.MAZE_CELL_SIZE < pos[1] < (MouseClient.GOAL_CELL_INDEX2[1] + 1) * MouseClient.MAZE_CELL_SIZE)
+
+    def outside_of_start(self, pos):
+        return (pos[0] > 0.5 * MouseClient.MAZE_CELL_SIZE
+                or pos[1] > 0.5 * MouseClient.MAZE_CELL_SIZE)
 
     def on_receive_ascii_data(self, data):
         """
@@ -102,7 +132,8 @@ class MouseClient:
             print("Mouse reset detected, clearing visualizer")
             return
 
-        dpg.add_text(data, parent="terminal_output_window")  # add the received data to the terminal
+        color = (255, 0, 0, 255) if "error" in data.lower() else (255, 255, 255, 255)
+        dpg.add_text(data, parent="terminal_output_window", color=color)  # add the received data to the terminal
         # scroll the terminal to the bottom
         dpg.set_y_scroll("terminal_output_window", dpg.get_y_scroll_max("terminal_output_window") + 1000)
 
@@ -114,6 +145,9 @@ class MouseClient:
         dpg.maximize_viewport()
         while dpg.is_dearpygui_running():
             dpg.render_dearpygui_frame()
+            dpg.set_value("timer_label", f"Time:  {self.timer.time:.2f}")
+            if self.timer.running:
+                self.timer.increment()
         dpg.destroy_context()
 
 
