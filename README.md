@@ -16,8 +16,9 @@ $ python -m venv .mmclient
 Activate the environment:
 ```bash
 $ source .mmclient/bin/activate
+```
 
-# or on Windows
+```shell
 $ .\.mmclient\Scripts\activate.bat
 ```
 
