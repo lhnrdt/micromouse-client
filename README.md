@@ -18,7 +18,8 @@ Activate the environment:
 $ source .mmclient/bin/activate
 ```
 
-```shell
+For windows
+```bat
 $ .\.mmclient\Scripts\activate.bat
 ```
 
