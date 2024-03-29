@@ -46,7 +46,9 @@ Additional setup for the virtual serial port may be required. For more details s
 
 ```bash
 ble-serial -d <your devices MAC> -r 49535343-1e4d-4bd9-ba61-23c647249616 -w 49535343-8841-43f4-a8d4-ecbe34729bb3
-````
+```
+
+Note: the connection on Linux does not work out of the box. When the transparent UART services is active on our RN4870 module, any connection is immediately closed. This most likely has something to do with the way Linux handles BLE connection parameter negotiation. The connection works fine on Windows and MacOS.
 
 ## Serial protocol used
 The implemented protocol always consists of packets that follow a certain structure.
